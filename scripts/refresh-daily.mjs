@@ -5,14 +5,16 @@
 //   - CodeChef:   https://github.com/hhhrrrttt222111/CodeChef
 // Automatically detects and records the exact programming language of every solution.
 
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
-import { dirname, resolve } from 'node:path';
+import { existsSync } from 'node:fs';
+import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
+import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { DAILY_PLAN } from '../dailyPlan.js';
 
 const CF_HANDLE = 'kishannishad';
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const OUT_FILE = resolve(__dirname, '../generated/daily-feed.json');
+const CACHE_ROOT = resolve(__dirname, '../.cache-repos');
 const GH_HEADERS = {
   Accept: 'application/vnd.github.v3+json',
   'User-Agent': 'codemaster-daily-bot',
@@ -68,6 +70,109 @@ async function loadExistingFeed() {
   } catch {
     return null;
   }
+}
+
+// Fast local-clone readers (zero GitHub API calls / zero rate limits!)
+async function fetchLeetCodeLocal(rootDir, usedIds, count = 4) {
+  const picked = [];
+  const letters = (await readdir(rootDir, { withFileTypes: true })).filter((d) => d.isDirectory()).sort((a, b) => a.name.localeCompare(b.name));
+  for (const letter of letters) {
+    if (picked.length >= count) break;
+    const letterPath = join(rootDir, letter.name);
+    const probs = (await readdir(letterPath, { withFileTypes: true })).filter((d) => d.isDirectory()).sort((a, b) => a.name.localeCompare(b.name));
+    for (const prob of probs) {
+      if (picked.length >= count) break;
+      const slug = prob.name.toLowerCase().replace(/[^a-z0-9\s-]/g, '').trim().replace(/\s+/g, '-');
+      const id = `lc-repo-${slug}`;
+      if (!slug || usedIds.has(id) || usedIds.has(`lc-${slug}`)) continue;
+      const probPath = join(letterPath, prob.name);
+      const files = (await readdir(probPath, { withFileTypes: true })).filter((f) => f.isFile() && detectLang(f.name));
+      if (files.length === 0) continue;
+      const chosen = files.find((f) => /\.cpp$/i.test(f.name)) || files[0];
+      const code = (await readFile(join(probPath, chosen.name), 'utf8')).trim();
+      if (!code || code.length < 15) continue;
+      const language = detectLang(chosen.name);
+      picked.push({
+        id,
+        title: prob.name,
+        difficulty: language,
+        language,
+        sourceRepo: 'AnasImloul/Leetcode-Solutions',
+        url: `https://leetcode.com/problems/${slug}/`,
+        code,
+        cpp: code,
+        py: code,
+      });
+      usedIds.add(id);
+    }
+  }
+  return picked;
+}
+
+async function fetchCodeforcesLocal(rootDir, usedIds, count = 2) {
+  const picked = [];
+  const folders = (await readdir(rootDir, { withFileTypes: true })).filter((d) => d.isDirectory()).sort((a, b) => a.name.localeCompare(b.name));
+  for (const folder of folders) {
+    if (picked.length >= count) break;
+    const m = folder.name.trim().match(/^(\d+)\s+([A-Za-z0-9]+)\s*-\s*(.+)$/);
+    if (!m) continue;
+    const contestId = m[1], index = m[2].toUpperCase(), name = m[3].trim();
+    const id = `cf-${contestId}${index.toLowerCase()}`;
+    if (usedIds.has(id)) continue;
+    const folderPath = join(rootDir, folder.name);
+    const files = (await readdir(folderPath, { withFileTypes: true })).filter((f) => f.isFile() && detectLang(f.name));
+    if (files.length === 0) continue;
+    const chosen = files.find((f) => /\.cpp$/i.test(f.name)) || files[0];
+    const code = (await readFile(join(folderPath, chosen.name), 'utf8')).trim();
+    if (!code || code.length < 15) continue;
+    const language = detectLang(chosen.name);
+    picked.push({
+      id,
+      title: `${contestId}${index} · ${name}`,
+      difficulty: language,
+      language,
+      sourceRepo: 'ShazidMashrafi/Codeforces',
+      url: `https://codeforces.com/problemset/problem/${contestId}/${index}`,
+      code,
+      cpp: code,
+      py: code,
+    });
+    usedIds.add(id);
+  }
+  return picked;
+}
+
+async function fetchCodeChefLocal(rootDir, usedIds, count = 2) {
+  const picked = [];
+  const folders = (await readdir(rootDir, { withFileTypes: true })).filter((d) => d.isDirectory()).sort((a, b) => a.name.localeCompare(b.name));
+  for (const folder of folders) {
+    if (picked.length >= count) break;
+    const codeMatch = folder.name.match(/\(([A-Za-z0-9_]+)\)/);
+    if (!codeMatch) continue;
+    const problemCode = codeMatch[1].toUpperCase();
+    const id = `cc-${problemCode.toLowerCase()}`;
+    if (usedIds.has(id)) continue;
+    const folderPath = join(rootDir, folder.name);
+    const files = (await readdir(folderPath, { withFileTypes: true })).filter((f) => f.isFile() && detectLang(f.name));
+    if (files.length === 0) continue;
+    const chosen = files.find((f) => /\.cpp$/i.test(f.name)) || files[0];
+    const code = (await readFile(join(folderPath, chosen.name), 'utf8')).trim();
+    if (!code || code.length < 15) continue;
+    const language = detectLang(chosen.name);
+    picked.push({
+      id,
+      title: `${problemCode} · ${folder.name.replace(/\s*\([^)]+\)/, '').trim()}`,
+      difficulty: language,
+      language,
+      sourceRepo: 'hhhrrrttt222111/CodeChef',
+      url: `https://www.codechef.com/problems/${problemCode}`,
+      code,
+      cpp: code,
+      py: code,
+    });
+    usedIds.add(id);
+  }
+  return picked;
 }
 
 // Pick 4 unique LeetCode solutions from AnasImloul/Leetcode-Solutions
@@ -264,11 +369,16 @@ async function main() {
   );
   const targetDay = highestDay + 1;
 
-  // 3. Fetch real solutions directly from all 3 user-provided GitHub repos (ZERO API KEY!)
+  // 3. Fetch real solutions from shallow-cloned repos (fast, ZERO API rate limits!)
+  //    or fall back to GitHub API when running without local clones.
+  const lcLocal = join(CACHE_ROOT, 'lc/scripts/algorithms');
+  const cfLocal = join(CACHE_ROOT, 'cf/Codes');
+  const ccLocal = join(CACHE_ROOT, 'cc/Beginner');
+
   const [lc, cf, cc] = await Promise.all([
-    fetchLeetCodeFromRepo(usedIds, 4),
-    fetchCodeforcesFromRepo(usedIds, 2),
-    fetchCodeChefFromRepo(usedIds, 2),
+    existsSync(lcLocal) ? fetchLeetCodeLocal(lcLocal, usedIds, 4) : fetchLeetCodeFromRepo(usedIds, 4),
+    existsSync(cfLocal) ? fetchCodeforcesLocal(cfLocal, usedIds, 2) : fetchCodeforcesFromRepo(usedIds, 2),
+    existsSync(ccLocal) ? fetchCodeChefLocal(ccLocal, usedIds, 2) : fetchCodeChefFromRepo(usedIds, 2),
   ]);
 
   if (lc.length > 0 && cf.length > 0 && cc.length > 0) {

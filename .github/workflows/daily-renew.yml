@@ -21,9 +21,14 @@ jobs:
         with:
           node-version: '22'
 
-      - name: Refresh daily unsolved problem feed & AI C++ solutions
-        env:
-          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+      - name: Shallow-clone solution repos (avoids GitHub API rate limits)
+        run: |
+          mkdir -p .cache-repos
+          git clone --depth 1 https://github.com/AnasImloul/Leetcode-Solutions.git .cache-repos/lc
+          git clone --depth 1 https://github.com/ShazidMashrafi/Codeforces.git .cache-repos/cf
+          git clone --depth 1 https://github.com/hhhrrrttt222111/CodeChef.git .cache-repos/cc
+
+      - name: Refresh daily unsolved problem feed from cloned repos
         run: node scripts/refresh-daily.mjs
 
       - name: Commit updated feed if changed
