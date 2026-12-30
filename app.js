@@ -495,7 +495,7 @@ function renderAll() {
               <button type="button" class="q-code-btn" data-view="${escapeHtml(q.id)}" aria-label="View code for ${escapeHtml(q.title)}">
                 Code
               </button>
-              ${cfSubmitUrl ? `<a href="${escapeHtml(cfSubmitUrl)}" target="_blank" rel="noopener noreferrer" class="q-code-btn submit-link" aria-label="Open Codeforces submit page for ${escapeHtml(q.title)}">Submit</a>` : ''}
+              ${cfSubmitUrl ? `<a href="${escapeHtml(cfSubmitUrl)}" target="_blank" rel="noopener noreferrer" data-launch="${escapeHtml(q.id)}" class="q-code-btn submit-link" aria-label="Copy solution and open Codeforces submit page for ${escapeHtml(q.title)}">Submit</a>` : ''}
             </div>
           `;
         })
