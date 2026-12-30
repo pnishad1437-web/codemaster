@@ -60,6 +60,91 @@ async function generateCppWithGemini(prompt) {
   return JSON.parse(text);
 }
 
+async function fetchText(url) {
+  const res = await fetch(url, { signal: AbortSignal.timeout(15000) });
+  if (!res.ok) throw new Error(`HTTP ${res.status} for ${url}`);
+  return res.text();
+}
+
+function slugToTitle(slug) {
+  return slug
+    .split('-')
+    .map((w) => (w ? w[0].toUpperCase() + w.slice(1) : ''))
+    .join(' ');
+}
+
+function cleanLeetCodeCpp(rawCpp) {
+  // Keep clean Solution class without giant leading comment blocks if overly verbose
+  const idx = rawCpp.indexOf('class Solution');
+  return (idx >= 0 ? rawCpp.slice(idx) : rawCpp).trim();
+}
+
+async function buildNextDayFromGitHub(dayNum, cfPair, usedIds) {
+  // Zero-API-key mode: pull 4 real unique LeetCode C++ solutions directly from kamyu104/LeetCode-Solutions
+  const listRes = await fetch('https://api.github.com/repos/kamyu104/LeetCode-Solutions/contents/C%2B%2B', {
+    headers: { Accept: 'application/vnd.github.v3+json', 'User-Agent': 'codemaster-daily-bot' },
+    signal: AbortSignal.timeout(20000),
+  });
+  if (!listRes.ok) throw new Error(`GitHub contents HTTP ${listRes.status}`);
+  const files = await listRes.json();
+
+  const lcPicked = [];
+  for (const f of files) {
+    if (lcPicked.length >= 4) break;
+    if (!f?.name?.endsWith('.cpp')) continue;
+    const slug = f.name.replace(/\.cpp$/, '');
+    const id = `lc-gh-${slug}`;
+    if (usedIds.has(id) || usedIds.has(`lc-${slug}`)) continue;
+    try {
+      const rawCpp = await fetchText(
+        `https://raw.githubusercontent.com/kamyu104/LeetCode-Solutions/master/C%2B%2B/${encodeURIComponent(f.name)}`
+      );
+      const cpp = cleanLeetCodeCpp(rawCpp);
+      if (cpp && cpp.includes('class Solution')) {
+        lcPicked.push({
+          id,
+          title: slugToTitle(slug),
+          difficulty: 'Track',
+          url: `https://leetcode.com/problems/${slug}/`,
+          cpp,
+        });
+        usedIds.add(id);
+      }
+    } catch {
+      // Skip unreadable file and try next
+    }
+  }
+
+  if (lcPicked.length === 0) return null;
+
+  const cfTemplate = `#include <bits/stdc++.h>\nusing namespace std;\n\nint main() {\n    ios::sync_with_stdio(false);\n    cin.tie(nullptr);\n    // Open View Code -> GitHub C++ Repo for reference if needed\n    return 0;\n}`;
+  const ccBand = dayNum <= 60 ? '0-500' : dayNum <= 120 ? '500-800' : '800-1200';
+  const ccMin = dayNum <= 60 ? 0 : dayNum <= 120 ? 500 : 800;
+  const ccMax = dayNum <= 60 ? 500 : dayNum <= 120 ? 800 : 1200;
+  const ccOffset = (dayNum - DAILY_PLAN.length - 1) * 2;
+
+  return {
+    day: dayNum,
+    theme: `Day ${dayNum} · GitHub C++ Auto-Feed · CF ${cfPair[0].difficulty} · CC ${ccBand}`,
+    leetcode: lcPicked,
+    codeforces: cfPair.map((p) => ({
+      id: p.id,
+      title: p.title,
+      difficulty: p.difficulty,
+      url: p.url,
+      cpp: cfTemplate,
+    })),
+    codechef: [0, 1].map((i) => ({
+      id: `cc-slot-${10 + ccOffset + i + 1}`,
+      title: `CC #${10 + ccOffset + i + 1} · ${ccBand} Band`,
+      difficulty: ccBand,
+      url: `https://www.codechef.com/practice?rating_min=${ccMin}&rating_max=${ccMax}`,
+      cpp: cfTemplate,
+    })),
+    tip: 'Read the problem constraints first, trace one small example by hand, then code cleanly.',
+  };
+}
+
 async function buildNextAIDay(dayNum, existingAiDays, nextCFProblems, usedIds) {
   if (!GEMINI_API_KEY) return null;
   if (existingAiDays[String(dayNum)]) return existingAiDays[String(dayNum)];
@@ -156,9 +241,11 @@ async function main() {
     .filter((p) => !curatedIds.has(p.id) && !solvedCF.has(p.id))
     .slice(0, 1000);
 
-  // 3. Generate the next day's full C++ solutions via Gemini if GEMINI_API_KEY secret is set
+  // 3. Build the next day's full C++ solutions:
+  //    - Uses Gemini API if GEMINI_API_KEY secret is set
+  //    - Otherwise ZERO-API-KEY mode pulls real LeetCode C++ solutions directly from GitHub!
   const aiDays = existing?.aiDays && typeof existing.aiDays === 'object' ? { ...existing.aiDays } : {};
-  if (GEMINI_API_KEY && nextProblems.length >= 2) {
+  if (nextProblems.length >= 2) {
     const usedIds = new Set([...curatedIds, ...solvedCF]);
     Object.values(aiDays).forEach((d) => {
       [...(d.leetcode || []), ...(d.codeforces || []), ...(d.codechef || [])].forEach((q) => {
@@ -175,13 +262,19 @@ async function main() {
     const cfPair = nextProblems.slice(cfOffset, cfOffset + 2);
     if (cfPair.length === 2) {
       try {
-        const built = await buildNextAIDay(targetDay, aiDays, cfPair, usedIds);
+        let built = null;
+        if (GEMINI_API_KEY) {
+          built = await buildNextAIDay(targetDay, aiDays, cfPair, usedIds);
+          if (built) console.log(`Generated Day ${targetDay} full C++ solutions via Gemini!`);
+        } else {
+          built = await buildNextDayFromGitHub(targetDay, cfPair, usedIds);
+          if (built) console.log(`Built Day ${targetDay} with REAL GitHub C++ solutions (ZERO API key)!`);
+        }
         if (built) {
           aiDays[String(targetDay)] = built;
-          console.log(`Generated Day ${targetDay} full C++ solutions via Gemini!`);
         }
       } catch (err) {
-        console.warn(`Warning: Gemini generation skipped for Day ${targetDay}:`, err.message);
+        console.warn(`Warning: auto-feed generation skipped for Day ${targetDay}:`, err.message);
       }
     }
   }

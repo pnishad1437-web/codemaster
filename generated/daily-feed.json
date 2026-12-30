@@ -1,6 +1,6 @@
 {
-  "updatedAt": "2026-12-30T19:44:12.418Z",
-  "updatedAtIST": "31 Dec 2026, 1:14 am IST",
+  "updatedAt": "2026-12-30T20:06:18.571Z",
+  "updatedAtIST": "31 Dec 2026, 1:36 am IST",
   "cfHandle": "kishannishad",
   "cfTotalRated": 11379,
   "cfSolvedByUser": 0,
@@ -8006,5 +8006,74 @@
       "difficulty": "800",
       "url": "https://codeforces.com/problemset/problem/2166/A"
     }
-  ]
+  ],
+  "aiDays": {
+    "6": {
+      "day": 6,
+      "theme": "Day 6 · GitHub C++ Auto-Feed · CF 800 · CC 0-500",
+      "leetcode": [
+        {
+          "id": "lc-gh-01-matrix",
+          "title": "01 Matrix",
+          "difficulty": "Track",
+          "url": "https://leetcode.com/problems/01-matrix/",
+          "cpp": "class Solution {\npublic:\n    vector<vector<int>> updateMatrix(vector<vector<int>>& matrix) {\n        for (int i = 0; i < matrix.size(); ++i) {\n            for (int j = 0; j < matrix[i].size(); ++j) {\n                if (!matrix[i][j]) {\n                    continue;\n                }\n                matrix[i][j] = numeric_limits<int>::max();\n                if (i > 0 && matrix[i - 1][j] != numeric_limits<int>::max()) {\n                    matrix[i][j] = min(matrix[i][j], matrix[i - 1][j] + 1);\n                }\n                if (j > 0 && matrix[i][j - 1] != numeric_limits<int>::max()) {\n                    matrix[i][j] = min(matrix[i][j], matrix[i][j - 1] + 1);\n                }\n            }\n        }\n\n        for (int i = matrix.size() - 1; i >= 0; --i) {\n            for (int j = matrix[i].size() - 1; j >= 0; --j) {\n                if (!matrix[i][j]) {\n                    continue;\n                }\n                if (i < matrix.size() - 1 && matrix[i + 1][j] != numeric_limits<int>::max()) {\n                    matrix[i][j] = min(matrix[i][j], matrix[i + 1][j] + 1);\n                }\n                if (j < matrix[i].size() - 1 && matrix[i][j + 1] != numeric_limits<int>::max()) {\n                    matrix[i][j] = min(matrix[i][j], matrix[i][j + 1] + 1);\n                }\n            }\n        }\n\n        return matrix;\n    }\n};\n\n// Time:  O(m * n)\n// Space: O(m * n)\n// dp solution\nclass Solution2 {\npublic:\n    vector<vector<int>> updateMatrix(vector<vector<int>>& matrix) {\n        vector<vector<int> > dp(matrix.size(),\n                                vector<int>(matrix[0].size(),\n                                            numeric_limits<int>::max()));\n\n        for (int i = 0; i < matrix.size(); ++i) {\n            for (int j = 0; j < matrix[i].size(); ++j) {\n                if (matrix[i][j] == 0) {\n                    dp[i][j] = 0;\n                } else {\n                    if (i > 0 && dp[i - 1][j] != numeric_limits<int>::max()) {\n                        dp[i][j] = min(dp[i][j], dp[i - 1][j] + 1);\n                    }\n                    if (j > 0 && dp[i][j - 1] != numeric_limits<int>::max()) {\n                        dp[i][j] = min(dp[i][j], dp[i][j - 1] + 1);\n                    }\n                }\n            }\n        }\n\n        for (int i = matrix.size() - 1; i >= 0; --i) {\n            for (int j = matrix[i].size() - 1; j >= 0; --j) {\n                if (matrix[i][j] == 0) {\n                    dp[i][j] = 0;\n                } else {\n                    if (i < matrix.size() - 1 && dp[i + 1][j] != numeric_limits<int>::max()) {\n                        dp[i][j] = min(dp[i][j], dp[i + 1][j] + 1);\n                    }\n                    if (j < matrix[i].size() - 1 && dp[i][j + 1] != numeric_limits<int>::max()) {\n                        dp[i][j] = min(dp[i][j], dp[i][j + 1] + 1);\n                    }\n                }\n            }\n        }\n\n        return dp;\n    }\n};\n\n// Time:  O(m * n)\n// Space: O(m * n)\nclass Solution3 {\npublic:\n    vector<vector<int>> updateMatrix(vector<vector<int>>& matrix) {\n        queue<pair<int, int>> queue;\n        for (int i = 0; i < matrix.size(); ++i) {\n            for (int j = 0; j < matrix[0].size(); ++j) {\n                if (matrix[i][j] == 0) {\n                    queue.emplace(i, j);\n                }\n                else {\n                    matrix[i][j] = numeric_limits<int>::max();\n                }\n            }\n        }\n\n        const vector<pair<int, int>> dirs = {{-1, 0}, {1, 0}, {0, -1}, {0, 1}};\n        while (!queue.empty()) {\n            auto cell = queue.front();\n            queue.pop();\n            for (const auto& dir : dirs) {\n                auto i = cell.first + dir.first;\n                auto j = cell.second + dir.second;\n                if (!(0 <= i && i < matrix.size() && 0 <= j && j < matrix[0].size() && \n                      matrix[i][j] > matrix[cell.first][cell.second] + 1)) {\n                        continue;\n                }\n                queue.emplace(i, j);\n                matrix[i][j] = matrix[cell.first][cell.second] + 1;\n            }\n        }\n        \n        return matrix;\n    }\n};"
+        },
+        {
+          "id": "lc-gh-1-bit-and-2-bit-characters",
+          "title": "1 Bit And 2 Bit Characters",
+          "difficulty": "Track",
+          "url": "https://leetcode.com/problems/1-bit-and-2-bit-characters/",
+          "cpp": "class Solution {\npublic:\n    bool isOneBitCharacter(vector<int>& bits) {\n        auto parity = 0;\n        for (int i = static_cast<int>(bits.size()) - 2;\n             i >= 0 && bits[i]; --i) {\n            parity ^= bits[i];\n        }\n        return parity == 0;\n    }\n};"
+        },
+        {
+          "id": "lc-gh-132-pattern",
+          "title": "132 Pattern",
+          "difficulty": "Track",
+          "url": "https://leetcode.com/problems/132-pattern/",
+          "cpp": "class Solution {\npublic:\n    bool find132pattern(vector<int>& nums) {\n        int ak = numeric_limits<int>::min();\n        vector<int> stk;\n        for (int i = size(nums) - 1; i >= 0; --i) {\n            if (nums[i] < ak) {\n                return true;\n            }\n            while (!empty(stk) && stk.back() < nums[i]) {\n                ak = stk.back(), stk.pop_back(); \n            }\n            stk.emplace_back(nums[i]);\n        }\n        return false;\n    }\n};\n\n// Time:  O(n^2)\n// Space: O(1)\nclass Solution_TLE {\npublic:\n    bool find132pattern(vector<int>& nums) {\n        for (int k = 0; k < size(nums); ++k) {\n            bool valid = false;\n            for (int j = 0; j < k; ++j) {\n                if (nums[j] < nums[k]) {\n                    valid = true;\n                } else if (nums[j] > nums[k]) {\n                    if (valid) {\n                        return true;\n                    }\n                }\n           }\n        }\n        return false;\n    }\n};"
+        },
+        {
+          "id": "lc-gh-2-keys-keyboard",
+          "title": "2 Keys Keyboard",
+          "difficulty": "Track",
+          "url": "https://leetcode.com/problems/2-keys-keyboard/",
+          "cpp": "class Solution {\npublic:\n    int minSteps(int n) {\n        auto result = 0;\n        // the answer is the sum of prime factors\n        for (auto p = 2 ; p * p <= n; ++p) {\n            while (n % p == 0) {\n                result += p;\n                n /= p;\n            }\n        }\n        result += (n > 1) ? n : 0;\n        return result;\n    }\n};"
+        }
+      ],
+      "codeforces": [
+        {
+          "id": "cf-9a",
+          "title": "9A · Die Roll",
+          "difficulty": "800",
+          "url": "https://codeforces.com/problemset/problem/9/A",
+          "cpp": "#include <bits/stdc++.h>\nusing namespace std;\n\nint main() {\n    ios::sync_with_stdio(false);\n    cin.tie(nullptr);\n    // Open View Code -> GitHub C++ Repo for reference if needed\n    return 0;\n}"
+        },
+        {
+          "id": "cf-12a",
+          "title": "12A · Super Agent",
+          "difficulty": "800",
+          "url": "https://codeforces.com/problemset/problem/12/A",
+          "cpp": "#include <bits/stdc++.h>\nusing namespace std;\n\nint main() {\n    ios::sync_with_stdio(false);\n    cin.tie(nullptr);\n    // Open View Code -> GitHub C++ Repo for reference if needed\n    return 0;\n}"
+        }
+      ],
+      "codechef": [
+        {
+          "id": "cc-slot-11",
+          "title": "CC #11 · 0-500 Band",
+          "difficulty": "0-500",
+          "url": "https://www.codechef.com/practice?rating_min=0&rating_max=500",
+          "cpp": "#include <bits/stdc++.h>\nusing namespace std;\n\nint main() {\n    ios::sync_with_stdio(false);\n    cin.tie(nullptr);\n    // Open View Code -> GitHub C++ Repo for reference if needed\n    return 0;\n}"
+        },
+        {
+          "id": "cc-slot-12",
+          "title": "CC #12 · 0-500 Band",
+          "difficulty": "0-500",
+          "url": "https://www.codechef.com/practice?rating_min=0&rating_max=500",
+          "cpp": "#include <bits/stdc++.h>\nusing namespace std;\n\nint main() {\n    ios::sync_with_stdio(false);\n    cin.tie(nullptr);\n    // Open View Code -> GitHub C++ Repo for reference if needed\n    return 0;\n}"
+        }
+      ],
+      "tip": "Read the problem constraints first, trace one small example by hand, then code cleanly."
+    }
+  }
 }
