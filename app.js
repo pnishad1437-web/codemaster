@@ -29,46 +29,55 @@ let activeNode = null;
 let activeSolutionQuestion = null;
 let toastTimer = null;
 
+function sanitizeState(parsed) {
+  const def = createDefaultState();
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return def;
+  const cleanHandle = (val, fallback) => (typeof val === 'string' ? val : fallback);
+  return {
+    ...def,
+    ...parsed,
+    profiles: {
+      leetcode: {
+        ...def.profiles.leetcode,
+        ...(parsed.profiles?.leetcode || {}),
+        handle: cleanHandle(parsed.profiles?.leetcode?.handle, def.profiles.leetcode.handle),
+      },
+      codeforces: {
+        ...def.profiles.codeforces,
+        ...(parsed.profiles?.codeforces || {}),
+        handle: cleanHandle(parsed.profiles?.codeforces?.handle, def.profiles.codeforces.handle),
+      },
+      codechef: {
+        ...def.profiles.codechef,
+        ...(parsed.profiles?.codechef || {}),
+        handle: cleanHandle(parsed.profiles?.codechef?.handle, def.profiles.codechef.handle),
+      },
+    },
+    calcRates: { ...def.calcRates, ...(parsed.calcRates || {}) },
+    customTips: parsed.customTips && typeof parsed.customTips === 'object' ? parsed.customTips : {},
+    completedProblemIds: parsed.completedProblemIds && typeof parsed.completedProblemIds === 'object' ? parsed.completedProblemIds : {},
+    dailyCounts: parsed.dailyCounts && typeof parsed.dailyCounts === 'object' ? parsed.dailyCounts : {},
+    bonusDays: parsed.bonusDays && typeof parsed.bonusDays === 'object' ? parsed.bonusDays : {},
+    logs: Array.isArray(parsed.logs) ? parsed.logs : [],
+  };
+}
+
 function loadState() {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return createDefaultState();
-    const parsed = JSON.parse(raw);
-    const def = createDefaultState();
-    return {
-      ...def,
-      ...parsed,
-      profiles: {
-        leetcode: {
-          ...def.profiles.leetcode,
-          ...(parsed.profiles?.leetcode || {}),
-          handle: parsed.profiles?.leetcode?.handle || def.profiles.leetcode.handle,
-        },
-        codeforces: {
-          ...def.profiles.codeforces,
-          ...(parsed.profiles?.codeforces || {}),
-          handle: parsed.profiles?.codeforces?.handle || def.profiles.codeforces.handle,
-        },
-        codechef: {
-          ...def.profiles.codechef,
-          ...(parsed.profiles?.codechef || {}),
-          handle: parsed.profiles?.codechef?.handle || def.profiles.codechef.handle,
-        },
-      },
-      calcRates: { ...def.calcRates, ...(parsed.calcRates || {}) },
-      customTips: parsed.customTips || {},
-      completedProblemIds: parsed.completedProblemIds || {},
-      dailyCounts: parsed.dailyCounts || {},
-      bonusDays: parsed.bonusDays || {},
-      logs: Array.isArray(parsed.logs) ? parsed.logs : [],
-    };
+    return sanitizeState(JSON.parse(raw));
   } catch {
     return createDefaultState();
   }
 }
 
 function saveState() {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+  } catch {
+    // Ignore storage quota or private browsing restrictions
+  }
 }
 
 function getDayCounts(dateKey) {
@@ -623,6 +632,9 @@ async function syncProfiles() {
         fetch(`https://codeforces.com/api/user.info?handles=${encodeURIComponent(cfHandle)}`),
         fetch(`https://codeforces.com/api/user.status?handle=${encodeURIComponent(cfHandle)}&from=1&count=10000`),
       ]);
+      if (!infoRes.ok || !statusRes.ok) {
+        throw new Error('Codeforces API HTTP error');
+      }
       const infoJson = await infoRes.json();
       const statusJson = await statusRes.json();
       if (infoJson.status === 'OK' && statusJson.status === 'OK') {
@@ -908,6 +920,11 @@ async function handleLaunchQuestion(qid) {
   const langLabel = lang === 'py' ? 'Python' : 'C++';
   const code = q[lang];
 
+  // Open tab synchronously inside user gesture so popup blockers allow it
+  if (isSafeUrl(q.url)) {
+    window.open(q.url, '_blank', 'noopener,noreferrer');
+  }
+
   const copied = await copyToClipboard(code);
 
   // Mark done once (never double-count repeats)
@@ -923,7 +940,6 @@ async function handleLaunchQuestion(qid) {
     renderAll();
   }
 
-  window.open(q.url, '_blank', 'noopener,noreferrer');
   showToast(
     copied
       ? `📋 ${langLabel} solution copied! Paste in ${PLATFORMS[platform].name}.`
@@ -960,8 +976,8 @@ function openSolutionDialog(qid) {
   }
 
   document.getElementById('node-dialog-links').innerHTML = `
-    <a href="${q.url}" target="_blank" rel="noopener noreferrer" class="btn btn-ghost small">Open Direct Problem ↗</a>
-    <a href="${githubUrl}" target="_blank" rel="noopener noreferrer" class="btn btn-ghost small">GitHub C++ Repo ↗</a>
+    <a href="${escapeHtml(q.url)}" target="_blank" rel="noopener noreferrer" class="btn btn-ghost small">Open Direct Problem ↗</a>
+    <a href="${escapeHtml(githubUrl)}" target="_blank" rel="noopener noreferrer" class="btn btn-ghost small">GitHub C++ Repo ↗</a>
   `;
   document.getElementById('node-dialog-log').textContent = `Copy ${langLabel} & Open`;
   document.getElementById('node-dialog').showModal();
@@ -976,7 +992,17 @@ function renewToNextDay(notify = false) {
   renderLinkedInCard();
   if (notify) {
     showToast(`🆕 Day ${state.activeDay} is ready! 8 unique questions + C++ loaded.`);
-    sendReminderNotification(false);
+    const todayIST = getISTDateKey();
+    if (
+      state.reminderEnabled &&
+      'Notification' in window &&
+      Notification.permission === 'granted' &&
+      state.lastNotifiedDate !== todayIST
+    ) {
+      state.lastNotifiedDate = todayIST;
+      saveState();
+      sendReminderNotification(false);
+    }
   }
 }
 
@@ -1007,12 +1033,18 @@ function updateReminderUI() {
   });
   const istNow = getISTTimeHHMM();
 
-  if (state.reminderEnabled && 'Notification' in window && Notification.permission === 'granted') {
+  if (!('Notification' in window)) {
+    btn.textContent = 'Use Calendar (.ics)';
+    statusEl.textContent = `Browser notifications aren't supported here — tap "Add to Calendar (.ics)" for guaranteed daily ${displayTime} IST phone alarms.`;
+  } else if (Notification.permission === 'denied') {
+    btn.textContent = 'Notifications Blocked';
+    statusEl.textContent = `Notifications are blocked in browser settings. Re-enable them or use "Add to Calendar (.ics)" for reliable daily ${displayTime} IST phone alarms.`;
+  } else if (state.reminderEnabled && Notification.permission === 'granted') {
     btn.textContent = 'Alert On ✓';
     statusEl.textContent = `Armed for ${displayTime} IST daily (now ${istNow} IST). Next day's 8 questions & C++ solutions renew automatically at 11:59 PM IST.`;
   } else {
     btn.textContent = `Enable ${displayTime} IST Alert`;
-    statusEl.textContent = `Questions & C++ solutions renew every day at 11:59 PM IST (now ${istNow} IST). Enable alerts or add the .ics calendar reminder.`;
+    statusEl.textContent = `Questions & C++ solutions renew every day at 11:59 PM IST (now ${istNow} IST). Enable alerts or add the .ics calendar reminder for phone alarms.`;
   }
 }
 
@@ -1030,7 +1062,12 @@ function sendReminderNotification(isTest = false) {
     ? 'CodeMaster Test Alert 🔔'
     : `Day ${dayPlan.day} Ready! 8 Questions Loaded`;
   const body = '4 LeetCode + 2 Codeforces + 2 CodeChef with C++ solutions are ready to copy & paste anytime.';
-  new Notification(title, { body });
+  try {
+    new Notification(title, { body });
+  } catch {
+    // Android Chrome forbids direct `new Notification()` without a Service Worker
+    showToast('On mobile, use "Add to Calendar (.ics)" for reliable daily phone alarms!');
+  }
 }
 
 function checkReminderClock() {
@@ -1041,7 +1078,7 @@ function checkReminderClock() {
   if (!('Notification' in window) || Notification.permission !== 'granted') return;
   const curIST = getISTTimeHHMM();
   const todayIST = getISTDateKey();
-  if (curIST === (state.reminderTime || '23:59') && state.lastNotifiedDate !== todayIST) {
+  if (curIST >= (state.reminderTime || '23:59') && state.lastNotifiedDate !== todayIST) {
     state.lastNotifiedDate = todayIST;
     saveState();
     sendReminderNotification(false);
@@ -1049,48 +1086,65 @@ function checkReminderClock() {
 }
 
 function downloadReminderICS() {
-  const [hh, mm] = (state.reminderTime || '23:59').split(':');
+  const timeVal = state.reminderTime || '23:59';
+  const [hh, mm] = timeVal.split(':');
   const istDate = getISTDateKey().replace(/-/g, '');
   const dtStart = `${istDate}T${hh}${mm}00`;
-  const endHour = String((Number(hh) + 1) % 24).padStart(2, '0');
-  const endMin = mm;
-  const dtEnd = `${istDate}T${endHour}${endMin}00`;
+  const dtStamp = new Date().toISOString().replace(/[-:]/g, '').slice(0, 15) + 'Z';
+  const displayTime = new Date(2026, 0, 1, Number(hh), Number(mm)).toLocaleTimeString([], {
+    hour: 'numeric',
+    minute: '2-digit',
+  });
 
   const ics = [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
     'PRODID:-//CodeMaster//Daily Renewal Reminder//EN',
+    'CALSCALE:GREGORIAN',
+    'BEGIN:VTIMEZONE',
+    'TZID:Asia/Kolkata',
+    'BEGIN:STANDARD',
+    'DTSTART:19700101T000000',
+    'TZOFFSETFROM:+0530',
+    'TZOFFSETTO:+0530',
+    'TZNAME:IST',
+    'END:STANDARD',
+    'END:VTIMEZONE',
     'BEGIN:VEVENT',
-    `UID:codemaster-daily-ist-${Date.now()}@local`,
+    'UID:codemaster-daily-ist@codemaster.app',
+    `DTSTAMP:${dtStamp}`,
     `DTSTART;TZID=Asia/Kolkata:${dtStart}`,
-    `DTEND;TZID=Asia/Kolkata:${dtEnd}`,
+    'DURATION:PT15M',
     'RRULE:FREQ=DAILY',
     'SUMMARY:CodeMaster: Daily 8 Questions Ready (4 LC + 2 CF + 2 CC)',
-    'DESCRIPTION:Your daily questions and C++ solutions have renewed at 11:59 PM IST. Open CodeMaster anytime to copy and submit.',
+    `DESCRIPTION:Your daily questions and C++ solutions renew at ${displayTime} IST. Open CodeMaster anytime to copy and submit.`,
     'BEGIN:VALARM',
-    'TRIGGER:-PT0M',
+    'TRIGGER:PT0M',
     'ACTION:DISPLAY',
     'DESCRIPTION:Your daily 8 coding problems + C++ solutions are ready!',
     'END:VALARM',
     'END:VEVENT',
     'END:VCALENDAR',
+    '',
   ].join('\r\n');
 
   const blob = new Blob([ics], { type: 'text/calendar;charset=utf-8' });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
-  a.download = 'codemaster-daily-1159pm-ist.ics';
+  a.download = 'codemaster-daily-reminder.ics';
+  document.body.appendChild(a);
   a.click();
-  URL.revokeObjectURL(url);
-  showToast('Calendar reminder (11:59 PM IST .ics) downloaded!');
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  showToast(`Calendar reminder (${displayTime} IST .ics) downloaded!`);
 }
 
 function buildLinkedInPost(dayPlan, tipText) {
   const lcNames = dayPlan.leetcode.map((q) => q.title).join(', ');
   const cfNames = dayPlan.codeforces.map((q) => q.title.replace(' · ', ' ')).join(', ');
   const ccNames = dayPlan.codechef.map((q) => q.title.replace(' · ', ' ')).join(', ');
-  const streak = Math.max(calculateStreak(), dayPlan.day);
+  const streak = Math.max(calculateStreak(), 1);
   const tip = (tipText || DEFAULT_DAY_TIPS[dayPlan.day] || 'Small daily reps beat weekend marathons.').trim();
 
   return [
@@ -1257,8 +1311,9 @@ function init() {
 
   document.getElementById('btn-linkedin-post').addEventListener('click', async () => {
     const text = document.getElementById('linkedin-post-preview').value;
-    const ok = await copyToClipboard(text);
+    // Open LinkedIn synchronously so popup blockers allow it
     window.open(LINKEDIN_COMPOSE_URL, '_blank', 'noopener,noreferrer');
+    const ok = await copyToClipboard(text);
     showToast(ok ? '📋 Post copied! Paste it in LinkedIn.' : '↗ Opened LinkedIn post box');
   });
 
@@ -1310,8 +1365,12 @@ function init() {
 
   document.getElementById('btn-download-ics').addEventListener('click', downloadReminderICS);
 
-  // Check clock every 30 seconds for 7:00 PM alert
+  // Check clock every 30 seconds (and on tab focus/visibility) for 11:59 PM IST renewal & alert
   setInterval(checkReminderClock, 30000);
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) checkReminderClock();
+  });
+  window.addEventListener('focus', checkReminderClock);
 
   // Solve form
   document.getElementById('solve-form').addEventListener('submit', (e) => {
@@ -1369,11 +1428,13 @@ function init() {
     reader.onload = () => {
       try {
         const parsed = JSON.parse(String(reader.result));
-        if (parsed && typeof parsed === 'object') {
-          state = { ...createDefaultState(), ...parsed };
+        if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+          state = sanitizeState(parsed);
           saveState();
           renderAll();
           showToast('Backup restored!');
+        } else {
+          showToast('Invalid JSON backup file');
         }
       } catch {
         showToast('Invalid JSON backup file');
@@ -1414,7 +1475,7 @@ function init() {
 
   // Fallback for CSS attr(value type(<number>)) in Safari
   const ring = document.getElementById('daily-ring');
-  if (!CSS.supports('width: attr(value type(<number>))')) {
+  if (ring && !CSS.supports('width: attr(value type(<number>))')) {
     const observer = new MutationObserver(() => {
       ring.style.setProperty('--value', ring.getAttribute('value') || '0');
     });

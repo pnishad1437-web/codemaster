@@ -115,7 +115,7 @@
               </div>
               <div class="day-nav" role="group" aria-label="Switch day">
                 <button type="button" class="day-step-btn" id="day-prev" aria-label="Previous day">‹</button>
-                <span class="day-pill" id="day-current-label">Day 1 / 5</span>
+                <span class="day-pill" id="day-current-label">Day 1 · ∞</span>
                 <button type="button" class="day-step-btn" id="day-next" aria-label="Next day">›</button>
               </div>
             </div>
@@ -445,7 +445,7 @@
             <button type="button" class="btn btn-ghost" id="btn-export-data">Export JSON</button>
             <label class="btn btn-ghost file-btn">
               Import JSON
-              <input type="file" id="input-import-data" accept="application/json" hidden />
+              <input type="file" id="input-import-data" accept="application/json" class="sr-only" />
             </label>
           </div>
         </div>

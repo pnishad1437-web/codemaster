@@ -249,22 +249,18 @@ export function getISTTimeHHMM(date = new Date()) {
     timeZone: 'Asia/Kolkata',
     hour: '2-digit',
     minute: '2-digit',
-    hour12: false,
+    hourCycle: 'h23',
   }).formatToParts(date);
-  const hh = parts.find((p) => p.type === 'hour')?.value || '00';
+  const rawHH = parts.find((p) => p.type === 'hour')?.value || '00';
+  const hh = rawHH === '24' ? '00' : rawHH;
   const mm = parts.find((p) => p.type === 'minute')?.value || '00';
   return `${hh}:${mm}`;
 }
 
-// Compute the "cycle key" that rolls over every day at 11:59 PM IST (23:59).
-// At 23:59 IST and after, the next day's questions are already ready!
+// Rolls over cleanly ONCE every day at 23:59:00 IST (11:59 PM IST)
+// by shifting forward 1 minute before taking the IST date key.
 export function getRenewalCycleKey(date = new Date()) {
-  const hhmm = getISTTimeHHMM(date);
-  const istKey = getISTDateKey(date);
-  if (hhmm >= '23:59') {
-    return `${istKey}-ready-next`;
-  }
-  return istKey;
+  return getISTDateKey(new Date(date.getTime() + 60_000));
 }
 
 export function createDefaultState() {
