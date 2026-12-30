@@ -260,6 +260,17 @@ function markSolved(platform, q) {
   saveState();
 }
 
+function getDropdownHint(platform, label) {
+  if (platform === 'codeforces') {
+    if (label === 'C++') return 'GNU G++20';
+    if (label === 'Python') return 'Python 3';
+    if (label === 'C') return 'GNU GCC C11';
+    if (label === 'Java') return 'Java 21';
+    if (label === 'Rust') return 'Rust';
+  }
+  return label;
+}
+
 function getSolutionPayload(q) {
   // If fetched from a GitHub repo with a single real language, ALWAYS use that exact code & language!
   if (q.language && (q.code || q.cpp)) {
@@ -309,7 +320,8 @@ function openCodeDialog(qid) {
     githubUrl = 'https://github.com/hhhrrrttt222111/CodeChef';
   }
 
-  document.getElementById('code-dialog-badge').textContent = `Day ${day} · ${PLATFORMS[platform].name} · ${label}`;
+  const hint = getDropdownHint(platform, label);
+  document.getElementById('code-dialog-badge').textContent = `Day ${day} · ${PLATFORMS[platform].name} · Select: ${hint}`;
   document.getElementById('code-dialog-title').textContent = q.title;
   document.getElementById('code-dialog-body').textContent = code;
   document.getElementById('code-dialog-github').href = githubUrl;
@@ -487,7 +499,7 @@ function renderAll() {
                 data-launch="${escapeHtml(q.id)}"
               >
                 <div class="q-big-meta">
-                  <span>Q${i + 1} · ${escapeHtml(qLang)}</span>
+                  <span>Q${i + 1} · ${escapeHtml(getDropdownHint(s.id, qLang))}</span>
                   <span>${isDone ? '✓ Done' : `Copy ${escapeHtml(qLang)} + Open ↗`}</span>
                 </div>
                 <div class="q-big-title">${escapeHtml(q.title)}</div>
