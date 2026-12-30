@@ -100,7 +100,19 @@ export async function loadLocalSolutionBank() {
       cfRes.json(),
       ccRes.json(),
     ]);
-    return { leetcode, codeforces, codechef };
+    // Exclude curated Days 1-5 problems so ZERO problems overlap between Days 1-5 and Day 6+
+    const curatedIds = new Set(
+      DAILY_PLAN.flatMap((d) => [...d.leetcode, ...d.codeforces, ...d.codechef].map((q) => q.id))
+    );
+    const curatedUrls = new Set(
+      DAILY_PLAN.flatMap((d) => [...d.leetcode, ...d.codeforces, ...d.codechef].map((q) => q.url))
+    );
+    const dedup = (arr) => arr.filter((item) => !curatedIds.has(item.id) && !curatedUrls.has(item.url));
+    return {
+      leetcode: dedup(leetcode),
+      codeforces: dedup(codeforces),
+      codechef: dedup(codechef),
+    };
   } catch {
     return null;
   }
@@ -162,7 +174,7 @@ export function getDynamicDayPlan(day, cfCatalog = [], aiDays = {}, localBank = 
   const curated = DAILY_PLAN.find((d) => d.day === day);
   if (curated) return curated;
 
-  // Prefer the built-in 4,890-solution local bank (ZERO API calls, ZERO waiting!)
+  // Prefer the built-in deduplicated local solution bank (ZERO API calls, ZERO waiting!)
   if (localBank && Array.isArray(localBank.leetcode) && Array.isArray(localBank.codeforces) && Array.isArray(localBank.codechef)) {
     const offset = day - DAILY_PLAN.length - 1; // 0-based for Day 6+
     const pick = (arr, start, count) => {

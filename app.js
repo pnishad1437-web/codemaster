@@ -83,6 +83,7 @@ function sanitizeState(parsed) {
     customTips: obj(parsed.customTips),
     completedProblemIds: obj(parsed.completedProblemIds),
     dailyCounts: obj(parsed.dailyCounts),
+    dailyDoneSlots: obj(parsed.dailyDoneSlots),
     bonusDays: obj(parsed.bonusDays),
     logs: Array.isArray(parsed.logs) ? parsed.logs : [],
     profiles: {
@@ -134,16 +135,17 @@ function getDayPlan(dayNum) {
 }
 
 function getQuestionById(qid) {
+  // Always check active day FIRST so displayed language/code match what gets copied
+  const active = getDayPlan(state.activeDay);
+  for (const platform of ['leetcode', 'codeforces', 'codechef']) {
+    const q = active[platform].find((item) => item.id === qid);
+    if (q) return { q, platform, day: active.day };
+  }
   for (const day of DAILY_PLAN) {
     for (const platform of ['leetcode', 'codeforces', 'codechef']) {
       const q = day[platform].find((item) => item.id === qid);
       if (q) return { q, platform, day: day.day };
     }
-  }
-  const active = getDayPlan(state.activeDay);
-  for (const platform of ['leetcode', 'codeforces', 'codechef']) {
-    const q = active[platform].find((item) => item.id === qid);
-    if (q) return { q, platform, day: active.day };
   }
   return null;
 }
@@ -204,21 +206,34 @@ async function copyToClipboard(text) {
 }
 
 function markSolved(platform, q) {
-  if (state.completedProblemIds[q.id]) return;
-  state.completedProblemIds[q.id] = true;
   const today = getTodayKey();
-  const c = { ...getDayCounts(today) };
-  c[platform] = (Number(c[platform]) || 0) + 1;
-  state.dailyCounts[today] = c;
-  state.profiles[platform].totalSolved = (Number(state.profiles[platform].totalSolved) || 0) + 1;
-  state.logs.unshift({
-    id: `${Date.now()}-${q.id}`,
-    date: today,
-    platform,
-    title: q.title,
-    difficulty: q.difficulty,
-    url: q.url,
-  });
+  if (!state.dailyDoneSlots) state.dailyDoneSlots = {};
+  if (!state.dailyDoneSlots[today]) state.dailyDoneSlots[today] = {};
+  const slotKey = `d${state.activeDay}-${q.id}`;
+
+  // Track unique lifetime solved count without double-counting
+  const isNewUnique = !state.completedProblemIds[q.id];
+  if (isNewUnique) {
+    state.completedProblemIds[q.id] = true;
+    state.profiles[platform].totalSolved = (Number(state.profiles[platform].totalSolved) || 0) + 1;
+  }
+
+  // Always allow each day's button to count once toward TODAY's 8/8 & green graph
+  // (keeps streak working forever even after Day 499+ wraparound!)
+  if (!state.dailyDoneSlots[today][slotKey]) {
+    state.dailyDoneSlots[today][slotKey] = true;
+    const c = { ...getDayCounts(today) };
+    c[platform] = (Number(c[platform]) || 0) + 1;
+    state.dailyCounts[today] = c;
+    state.logs.unshift({
+      id: `${Date.now()}-${q.id}`,
+      date: today,
+      platform,
+      title: q.title,
+      difficulty: q.difficulty,
+      url: q.url,
+    });
+  }
   saveState();
 }
 
@@ -776,7 +791,7 @@ function init() {
     if (!document.hidden) checkRenewalAndClock();
   });
 
-  // Load the built-in 4,890-solution local bank immediately (ZERO API calls!)
+  // Load the built-in deduplicated local solution bank immediately (ZERO API calls!)
   loadLocalSolutionBank().then((bank) => {
     if (bank) {
       localBank = bank;
