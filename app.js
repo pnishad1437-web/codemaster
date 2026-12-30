@@ -395,16 +395,16 @@ function buildLinkedInPost(dayPlan, tipText) {
   const lcNames = dayPlan.leetcode.map((q) => q.title).join(', ');
   const cfNames = dayPlan.codeforces.map((q) => q.title.replace(' · ', ' ')).join(', ');
   const ccNames = dayPlan.codechef.map((q) => q.title.replace(' · ', ' ')).join(', ');
-  const streak = Math.max(calculateStreak(), 1);
+  const postDay = Math.max(calculateStreak(), dayPlan.day);
   const tip = (tipText || getTipForDay(dayPlan)).trim();
 
   const openers = [
-    `8 problems done today. Streak: Day ${streak}.`,
-    `Showed up and cleared today’s 8-problem set (Day ${streak}).`,
-    `Kept the coding streak moving — Day ${streak}, 8/8 wrapped.`,
-    `Another solid practice session in the books. Day ${streak} (8 problems).`,
-    `Finished today’s 8 reps before calling it a day. Streak: Day ${streak}.`,
-    `Day ${streak} locked in. 4 LeetCode, 2 Codeforces, 2 CodeChef.`,
+    `8 problems done today. Streak: Day ${postDay}.`,
+    `Showed up and cleared today’s 8-problem set (Day ${postDay}).`,
+    `Kept the coding streak moving — Day ${postDay}, 8/8 wrapped.`,
+    `Another solid practice session in the books. Day ${postDay} (8 problems).`,
+    `Finished today’s 8 reps before calling it a day. Streak: Day ${postDay}.`,
+    `Day ${postDay} locked in. 4 LeetCode, 2 Codeforces, 2 CodeChef.`,
   ];
   const closers = [
     `Back at it tomorrow.`,
