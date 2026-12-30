@@ -178,6 +178,20 @@ function isSafeUrl(url) {
   }
 }
 
+const IS_ANDROID = /Android/i.test(navigator.userAgent);
+
+function buildDirectAppUrl(url, platform) {
+  if (!IS_ANDROID || !isSafeUrl(url)) return url;
+  const pkgMap = {
+    leetcode: 'com.leetcode.android',
+    linkedin: 'com.linkedin.android',
+  };
+  const pkg = pkgMap[platform];
+  if (!pkg) return url;
+  const withoutScheme = url.replace(/^https?:\/\//i, '');
+  return `intent://${withoutScheme}#Intent;scheme=https;package=${pkg};S.browser_fallback_url=${encodeURIComponent(url)};end`;
+}
+
 function showToast(msg) {
   const el = document.getElementById('toast');
   if (!el) return;
@@ -458,13 +472,12 @@ function renderAll() {
         .map((q, i) => {
           const isDone = Boolean(state.completedProblemIds[q.id]);
           const { label: qLang } = getSolutionPayload(q);
-          const safeUrl = isSafeUrl(q.url) ? escapeHtml(q.url) : '#';
+          const safeUrl = isSafeUrl(q.url) ? escapeHtml(buildDirectAppUrl(q.url, s.id)) : '#';
           return `
             <div class="q-row">
               <a
                 href="${safeUrl}"
-                target="_blank"
-                rel="noopener noreferrer"
+                ${IS_ANDROID && s.id === 'leetcode' ? '' : 'target="_blank" rel="noopener noreferrer"'}
                 class="q-big-btn ${s.short} ${isDone ? 'done' : ''}"
                 data-launch="${escapeHtml(q.id)}"
               >
@@ -493,6 +506,14 @@ function renderAll() {
       `;
     })
     .join('');
+
+  // Keep LinkedIn button opening native Android app directly via intent://
+  const liBtn = document.getElementById('btn-linkedin-post');
+  if (liBtn && IS_ANDROID) {
+    liBtn.href = buildDirectAppUrl(LINKEDIN_COMPOSE_URL, 'linkedin');
+    liBtn.removeAttribute('target');
+    liBtn.removeAttribute('rel');
+  }
 
   // LinkedIn post (always syncs with today's exact questions + tailored Tip of the Day)
   const tipInput = document.getElementById('linkedin-tip-input');
