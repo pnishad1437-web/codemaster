@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>CodeMaster — Daily CP &amp; DSA Streak Tracker</title>
+  <link rel="icon" type="image/svg+xml" href="./assets/logo.svg" />
   <meta name="description" content="A Duolingo-inspired daily practice tracker for LeetCode (4/day), Codeforces (2/day), and CodeChef (2/day) with live Codeforces sync, mastery path, and completion calculator." />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -16,16 +17,7 @@
     <aside class="sidebar" aria-label="Primary navigation">
       <a href="#path" class="brand" data-nav="path">
         <span class="brand-mascot" aria-hidden="true">
-          <svg viewBox="0 0 40 40" width="38" height="38" fill="none">
-            <rect width="40" height="40" rx="12" fill="#58CC02"/>
-            <path d="M10 15c0-4.4 4.5-7 10-7s10 2.6 10 7v10c0 4.4-4.5 7-10 7s-10-2.6-10-7V15Z" fill="#7CE02C"/>
-            <circle cx="15" cy="18" r="4.5" fill="#fff"/>
-            <circle cx="25" cy="18" r="4.5" fill="#fff"/>
-            <circle cx="15.8" cy="18" r="2.2" fill="#1F2937"/>
-            <circle cx="24.2" cy="18" r="2.2" fill="#1F2937"/>
-            <path d="M17.5 22.5h5l-2.5 3.6-2.5-3.6Z" fill="#FF9600"/>
-            <path d="M12 27.5l3 2.5m13-2.5-3 2.5" stroke="#46A302" stroke-width="2.2" stroke-linecap="round"/>
-          </svg>
+          <img src="./assets/logo.svg" alt="" width="40" height="40" class="brand-logo-img" />
         </span>
         <span class="brand-name">codemaster</span>
       </a>
@@ -62,7 +54,10 @@
     <main class="main-content" id="main-content">
       <!-- Mobile Top Bar -->
       <header class="mobile-header" aria-label="Daily quick stats">
-        <span class="mobile-brand">codemaster</span>
+        <span class="mobile-brand">
+          <img src="./assets/logo.svg" alt="" width="28" height="28" class="brand-logo-img" />
+          codemaster
+        </span>
         <div class="stat-pills compact">
           <span class="stat-pill streak" title="Day streak">🔥 <strong id="m-streak">0</strong></span>
           <span class="stat-pill xp" title="Total XP">⚡ <strong id="m-xp">0</strong></span>

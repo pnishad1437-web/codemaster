@@ -519,8 +519,14 @@ p {
   color: var(--green);
 }
 
-.brand-mascot svg {
+.brand-mascot svg,
+.brand-logo-img {
   display: block;
+}
+
+.brand-logo-img {
+  border-radius: 11px;
+  box-shadow: 0 3px 0 #348300;
 }
 
 .brand-name {
@@ -1685,6 +1691,9 @@ dialog::backdrop {
   }
 
   .mobile-brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
     font-family: var(--font-display);
     font-weight: 900;
     font-size: 1.3rem;
