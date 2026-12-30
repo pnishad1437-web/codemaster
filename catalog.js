@@ -87,6 +87,25 @@ export function loadCachedCFCatalog() {
   }
 }
 
+export async function loadLocalSolutionBank() {
+  try {
+    const [lcRes, cfRes, ccRes] = await Promise.all([
+      fetch('./data/bank/leetcode.json'),
+      fetch('./data/bank/codeforces.json'),
+      fetch('./data/bank/codechef.json'),
+    ]);
+    if (!lcRes.ok || !cfRes.ok || !ccRes.ok) return null;
+    const [leetcode, codeforces, codechef] = await Promise.all([
+      lcRes.json(),
+      cfRes.json(),
+      ccRes.json(),
+    ]);
+    return { leetcode, codeforces, codechef };
+  } catch {
+    return null;
+  }
+}
+
 export async function loadGeneratedDailyFeed() {
   try {
     const res = await fetch('./generated/daily-feed.json', { cache: 'no-cache' });
@@ -139,9 +158,41 @@ export async function fetchLiveCFCatalog(solvedIds = {}) {
   return problems;
 }
 
-export function getDynamicDayPlan(day, cfCatalog = [], aiDays = {}) {
+export function getDynamicDayPlan(day, cfCatalog = [], aiDays = {}, localBank = null) {
   const curated = DAILY_PLAN.find((d) => d.day === day);
   if (curated) return curated;
+
+  // Prefer the built-in 4,890-solution local bank (ZERO API calls, ZERO waiting!)
+  if (localBank && Array.isArray(localBank.leetcode) && Array.isArray(localBank.codeforces) && Array.isArray(localBank.codechef)) {
+    const offset = day - DAILY_PLAN.length - 1; // 0-based for Day 6+
+    const pick = (arr, start, count) => {
+      const out = [];
+      for (let i = 0; i < count; i++) {
+        const item = arr[(start + i) % arr.length];
+        if (!item) continue;
+        out.push({
+          ...item,
+          difficulty: item.language,
+          cpp: item.code,
+          py: item.code,
+        });
+      }
+      return out;
+    };
+    const lc = pick(localBank.leetcode, offset * 4, 4);
+    const cf = pick(localBank.codeforces, offset * 2, 2);
+    const cc = pick(localBank.codechef, offset * 2, 2);
+    if (lc.length && cf.length && cc.length) {
+      return {
+        day,
+        theme: `Local Bank · Day ${day} · Real Solutions (No API)`,
+        leetcode: lc,
+        codeforces: cf,
+        codechef: cc,
+        tip: 'Read the problem carefully, trace one small example by hand, check the language tag, then submit.',
+      };
+    }
+  }
 
   const aiDay = aiDays && aiDays[String(day)];
   if (aiDay && Array.isArray(aiDay.leetcode) && Array.isArray(aiDay.codeforces) && Array.isArray(aiDay.codechef)) {

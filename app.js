@@ -12,6 +12,7 @@ import {
 import { DAILY_PLAN } from './dailyPlan.js';
 import {
   loadCachedCFCatalog,
+  loadLocalSolutionBank,
   loadGeneratedDailyFeed,
   fetchLiveCFCatalog,
   getDynamicDayPlan,
@@ -29,6 +30,7 @@ let lockedUntil = 0;
 let state = loadState();
 let cfCatalog = loadCachedCFCatalog();
 let aiDays = {};
+let localBank = null;
 let activeDialogQ = null;
 let toastTimer = null;
 
@@ -128,7 +130,7 @@ function calculateStreak() {
 }
 
 function getDayPlan(dayNum) {
-  return getDynamicDayPlan(Math.max(1, Number(dayNum) || 1), cfCatalog, aiDays);
+  return getDynamicDayPlan(Math.max(1, Number(dayNum) || 1), cfCatalog, aiDays, localBank);
 }
 
 function getQuestionById(qid) {
@@ -432,9 +434,13 @@ function renderAll() {
 
   // Sync info
   const cfInfo = document.getElementById('cf-sync-info');
-  const aiCount = Object.keys(aiDays).length;
-  const readyDays = DAILY_PLAN.length + aiCount;
-  cfInfo.textContent = `kishannishad · ${readyDays} days with built-in C++ solutions`;
+  if (localBank) {
+    const total = localBank.leetcode.length + localBank.codeforces.length + localBank.codechef.length + 40;
+    cfInfo.textContent = `kishannishad · ${total.toLocaleString()} local solutions ready (no API)`;
+  } else {
+    const readyDays = DAILY_PLAN.length + Object.keys(aiDays).length;
+    cfInfo.textContent = `kishannishad · ${readyDays} days with built-in solutions`;
+  }
 }
 
 /* ---- 11:59 PM IST Renewal & RFC 5545 .ics Alarm ---- */
@@ -717,7 +723,15 @@ function init() {
     if (!document.hidden) checkRenewalAndClock();
   });
 
-  // Load pre-built GitHub Actions feed (with nightly Gemini C++ solutions)
+  // Load the built-in 4,890-solution local bank immediately (ZERO API calls!)
+  loadLocalSolutionBank().then((bank) => {
+    if (bank) {
+      localBank = bank;
+      renderAll();
+    }
+  });
+
+  // Also load pre-built GitHub Actions feed for already-solved CF IDs
   loadGeneratedDailyFeed().then((feed) => {
     if (feed) {
       if (Array.isArray(feed.solvedIds)) {
