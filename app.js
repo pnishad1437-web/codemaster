@@ -398,8 +398,26 @@ function buildLinkedInPost(dayPlan, tipText) {
   const streak = Math.max(calculateStreak(), 1);
   const tip = (tipText || getTipForDay(dayPlan)).trim();
 
+  const openers = [
+    `8 problems done today. Streak: Day ${streak}.`,
+    `Showed up and cleared today’s 8-problem set (Day ${streak}).`,
+    `Kept the coding streak moving — Day ${streak}, 8/8 wrapped.`,
+    `Another solid practice session in the books. Day ${streak} (8 problems).`,
+    `Finished today’s 8 reps before calling it a day. Streak: Day ${streak}.`,
+    `Day ${streak} locked in. 4 LeetCode, 2 Codeforces, 2 CodeChef.`,
+  ];
+  const closers = [
+    `Back at it tomorrow.`,
+    `Same time tomorrow.`,
+    `One day at a time.`,
+    `On to the next set tomorrow.`,
+    `Showing up again tomorrow.`,
+  ];
+  const opener = openers[(dayPlan.day - 1) % openers.length];
+  const closer = closers[(dayPlan.day - 1) % closers.length];
+
   return [
-    `Day ${streak} of solving 8 coding problems a day.`,
+    opener,
     ``,
     `Today I solved:`,
     `LeetCode (4): ${lcNames}`,
@@ -408,7 +426,7 @@ function buildLinkedInPost(dayPlan, tipText) {
     ``,
     `Tip of the day: ${tip}`,
     ``,
-    `Showing up again tomorrow.`,
+    closer,
     ``,
     `#100DaysOfCode #CodingStreak #DSA #LeetCode #Codeforces #CodeChef`,
   ].join('\n');
