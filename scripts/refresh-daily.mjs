@@ -1,7 +1,9 @@
-// Daily 11:59 PM IST renewal script run by GitHub Actions.
-// Fetches the latest unsolved rated Codeforces problems for `kishannishad`
-// strictly sorted ascending by rating, and writes ./generated/daily-feed.json
-// so the Vercel-deployed app loads instantly with fresh non-repeating questions.
+// Daily 11:59 PM IST renewal script run by GitHub Actions (ZERO API KEY NEEDED!).
+// Fetches REAL, unique, non-repeating solutions directly from the 3 user-provided repos:
+//   - LeetCode:   https://github.com/AnasImloul/Leetcode-Solutions
+//   - Codeforces: https://github.com/ShazidMashrafi/Codeforces
+//   - CodeChef:   https://github.com/hhhrrrttt222111/CodeChef
+// Automatically detects and records the exact programming language of every solution.
 
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
@@ -9,9 +11,36 @@ import { fileURLToPath } from 'node:url';
 import { DAILY_PLAN } from '../dailyPlan.js';
 
 const CF_HANDLE = 'kishannishad';
-const GEMINI_API_KEY = process.env.GEMINI_API_KEY || '';
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const OUT_FILE = resolve(__dirname, '../generated/daily-feed.json');
+const GH_HEADERS = {
+  Accept: 'application/vnd.github.v3+json',
+  'User-Agent': 'codemaster-daily-bot',
+};
+
+const EXT_TO_LANG = {
+  cpp: 'C++',
+  cc: 'C++',
+  cxx: 'C++',
+  py: 'Python',
+  java: 'Java',
+  js: 'JavaScript',
+  ts: 'TypeScript',
+  c: 'C',
+  go: 'Go',
+  rs: 'Rust',
+  kt: 'Kotlin',
+  cs: 'C#',
+  rb: 'Ruby',
+  swift: 'Swift',
+  php: 'PHP',
+};
+
+function detectLang(filename) {
+  const m = String(filename || '').toLowerCase().match(/\.([a-z0-9]+)$/);
+  if (!m) return null;
+  return EXT_TO_LANG[m[1]] || null;
+}
 
 function getISTTimestamp() {
   return new Intl.DateTimeFormat('en-IN', {
@@ -21,173 +50,174 @@ function getISTTimestamp() {
   }).format(new Date());
 }
 
-async function fetchJson(url) {
-  const res = await fetch(url, { signal: AbortSignal.timeout(15000) });
+async function fetchJson(url, headers = {}) {
+  const res = await fetch(url, { headers, signal: AbortSignal.timeout(20000) });
   if (!res.ok) throw new Error(`HTTP ${res.status} for ${url}`);
   return res.json();
 }
 
+async function fetchText(url) {
+  const res = await fetch(url, { signal: AbortSignal.timeout(20000) });
+  if (!res.ok) throw new Error(`HTTP ${res.status} for ${url}`);
+  return res.text();
+}
+
 async function loadExistingFeed() {
   try {
-    const raw = await readFile(OUT_FILE, 'utf8');
-    return JSON.parse(raw);
+    return JSON.parse(await readFile(OUT_FILE, 'utf8'));
   } catch {
     return null;
   }
 }
 
-async function generateCppWithGemini(prompt) {
-  if (!GEMINI_API_KEY) return null;
-  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(GEMINI_API_KEY)}`;
-  const res = await fetch(endpoint, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    signal: AbortSignal.timeout(45000),
-    body: JSON.stringify({
-      contents: [{ parts: [{ text: prompt }] }],
-      generationConfig: {
-        temperature: 0.2,
-        responseMimeType: 'application/json',
-      },
-    }),
-  });
-  if (!res.ok) {
-    throw new Error(`Gemini HTTP ${res.status}: ${await res.text()}`);
-  }
-  const data = await res.json();
-  const text = data.candidates?.[0]?.content?.parts?.[0]?.text || '';
-  if (!text) return null;
-  return JSON.parse(text);
-}
+// Pick 4 unique LeetCode solutions from AnasImloul/Leetcode-Solutions
+async function fetchLeetCodeFromRepo(usedIds, count = 4) {
+  const picked = [];
+  const letters = await fetchJson(
+    'https://api.github.com/repos/AnasImloul/Leetcode-Solutions/contents/scripts/algorithms',
+    GH_HEADERS
+  );
+  const dirs = letters.filter((x) => x.type === 'dir');
 
-async function fetchText(url) {
-  const res = await fetch(url, { signal: AbortSignal.timeout(15000) });
-  if (!res.ok) throw new Error(`HTTP ${res.status} for ${url}`);
-  return res.text();
-}
+  for (const letter of dirs) {
+    if (picked.length >= count) break;
+    const problems = await fetchJson(letter.url, GH_HEADERS);
+    for (const prob of problems) {
+      if (picked.length >= count) break;
+      if (prob.type !== 'dir') continue;
 
-function slugToTitle(slug) {
-  return slug
-    .split('-')
-    .map((w) => (w ? w[0].toUpperCase() + w.slice(1) : ''))
-    .join(' ');
-}
+      const slug = prob.name
+        .toLowerCase()
+        .replace(/[^a-z0-9\s-]/g, '')
+        .trim()
+        .replace(/\s+/g, '-');
+      const id = `lc-repo-${slug}`;
+      if (!slug || usedIds.has(id) || usedIds.has(`lc-${slug}`)) continue;
 
-function cleanLeetCodeCpp(rawCpp) {
-  // Keep clean Solution class without giant leading comment blocks if overly verbose
-  const idx = rawCpp.indexOf('class Solution');
-  return (idx >= 0 ? rawCpp.slice(idx) : rawCpp).trim();
-}
+      try {
+        const files = await fetchJson(prob.url, GH_HEADERS);
+        // Prefer C++ if present, otherwise take any supported language!
+        const solFiles = files.filter((f) => f.type === 'file' && detectLang(f.name));
+        if (solFiles.length === 0) continue;
+        const chosen = solFiles.find((f) => /\.cpp$/i.test(f.name)) || solFiles[0];
+        const code = (await fetchText(chosen.download_url)).trim();
+        if (!code || code.length < 15) continue;
 
-async function buildNextDayFromGitHub(dayNum, cfPair, usedIds) {
-  // Zero-API-key mode: pull 4 real unique LeetCode C++ solutions directly from kamyu104/LeetCode-Solutions
-  const listRes = await fetch('https://api.github.com/repos/kamyu104/LeetCode-Solutions/contents/C%2B%2B', {
-    headers: { Accept: 'application/vnd.github.v3+json', 'User-Agent': 'codemaster-daily-bot' },
-    signal: AbortSignal.timeout(20000),
-  });
-  if (!listRes.ok) throw new Error(`GitHub contents HTTP ${listRes.status}`);
-  const files = await listRes.json();
-
-  const lcPicked = [];
-  for (const f of files) {
-    if (lcPicked.length >= 4) break;
-    if (!f?.name?.endsWith('.cpp')) continue;
-    const slug = f.name.replace(/\.cpp$/, '');
-    const id = `lc-gh-${slug}`;
-    if (usedIds.has(id) || usedIds.has(`lc-${slug}`)) continue;
-    try {
-      const rawCpp = await fetchText(
-        `https://raw.githubusercontent.com/kamyu104/LeetCode-Solutions/master/C%2B%2B/${encodeURIComponent(f.name)}`
-      );
-      const cpp = cleanLeetCodeCpp(rawCpp);
-      if (cpp && cpp.includes('class Solution')) {
-        lcPicked.push({
+        const language = detectLang(chosen.name);
+        picked.push({
           id,
-          title: slugToTitle(slug),
-          difficulty: 'Track',
+          title: prob.name,
+          difficulty: language,
+          language,
+          sourceRepo: 'AnasImloul/Leetcode-Solutions',
           url: `https://leetcode.com/problems/${slug}/`,
-          cpp,
+          code,
+          cpp: code,
+          py: code,
         });
         usedIds.add(id);
+      } catch {
+        // skip unreadable folder
       }
-    } catch {
-      // Skip unreadable file and try next
     }
   }
-
-  if (lcPicked.length === 0) return null;
-
-  const cfTemplate = `#include <bits/stdc++.h>\nusing namespace std;\n\nint main() {\n    ios::sync_with_stdio(false);\n    cin.tie(nullptr);\n    // Open View Code -> GitHub C++ Repo for reference if needed\n    return 0;\n}`;
-  const ccBand = dayNum <= 60 ? '0-500' : dayNum <= 120 ? '500-800' : '800-1200';
-  const ccMin = dayNum <= 60 ? 0 : dayNum <= 120 ? 500 : 800;
-  const ccMax = dayNum <= 60 ? 500 : dayNum <= 120 ? 800 : 1200;
-  const ccOffset = (dayNum - DAILY_PLAN.length - 1) * 2;
-
-  return {
-    day: dayNum,
-    theme: `Day ${dayNum} · GitHub C++ Auto-Feed · CF ${cfPair[0].difficulty} · CC ${ccBand}`,
-    leetcode: lcPicked,
-    codeforces: cfPair.map((p) => ({
-      id: p.id,
-      title: p.title,
-      difficulty: p.difficulty,
-      url: p.url,
-      cpp: cfTemplate,
-    })),
-    codechef: [0, 1].map((i) => ({
-      id: `cc-slot-${10 + ccOffset + i + 1}`,
-      title: `CC #${10 + ccOffset + i + 1} · ${ccBand} Band`,
-      difficulty: ccBand,
-      url: `https://www.codechef.com/practice?rating_min=${ccMin}&rating_max=${ccMax}`,
-      cpp: cfTemplate,
-    })),
-    tip: 'Read the problem constraints first, trace one small example by hand, then code cleanly.',
-  };
+  return picked;
 }
 
-async function buildNextAIDay(dayNum, existingAiDays, nextCFProblems, usedIds) {
-  if (!GEMINI_API_KEY) return null;
-  if (existingAiDays[String(dayNum)]) return existingAiDays[String(dayNum)];
+// Pick 2 unique Codeforces solutions from ShazidMashrafi/Codeforces
+async function fetchCodeforcesFromRepo(usedIds, count = 2) {
+  const picked = [];
+  const folders = await fetchJson(
+    'https://api.github.com/repos/ShazidMashrafi/Codeforces/contents/Codes',
+    GH_HEADERS
+  );
 
-  const cf1 = nextCFProblems[0];
-  const cf2 = nextCFProblems[1];
-  const usedList = Array.from(usedIds).slice(-60).join(', ');
-  const lcDiff = dayNum <= 125 ? 'Easy' : dayNum <= 375 ? 'Medium' : 'Hard';
-  const ccBand = dayNum <= 60 ? '0-500' : dayNum <= 120 ? '500-800' : '800-1200';
+  for (const folder of folders) {
+    if (picked.length >= count) break;
+    if (folder.type !== 'dir') continue;
 
-  const prompt = `Generate a JSON object for Day ${dayNum} of a daily competitive programming streak.
-Already used problem IDs (DO NOT REPEAT): ${usedList}
+    // Parse folder like "1 A - Theatre Square" or "1006 C - Three Parts of the Array"
+    const m = folder.name.trim().match(/^(\d+)\s+([A-Za-z0-9]+)\s*-\s*(.+)$/);
+    if (!m) continue;
+    const contestId = m[1];
+    const index = m[2].toUpperCase();
+    const name = m[3].trim();
+    const id = `cf-${contestId}${index.toLowerCase()}`;
+    if (usedIds.has(id)) continue;
 
-Include:
-- "leetcode": array of 4 REAL ${lcDiff} LeetCode problems (unique, not repeated), each with:
-  { "id": "lc-<number>", "title": "<number>. <Name>", "difficulty": "${lcDiff}", "url": "https://leetcode.com/problems/<slug>/", "cpp": "<complete clean LeetCode C++ class Solution>" }
-- "codeforces": array of 2 C++ solutions for these EXACT Codeforces problems:
-  1. ${cf1.id} | ${cf1.title} | ${cf1.url} | rating ${cf1.difficulty}
-  2. ${cf2.id} | ${cf2.title} | ${cf2.url} | rating ${cf2.difficulty}
-  Each item: { "id": "<exact id>", "title": "<exact title>", "difficulty": "<rating>", "url": "<exact url>", "cpp": "<complete Fast I/O C++17 main() solution>" }
-- "codechef": array of 2 REAL ${ccBand} rating CodeChef practice problems (unique, not repeated), each with:
-  { "id": "cc-<slug-lower>", "title": "<CODE> · <Name>", "difficulty": "${ccBand}", "url": "https://www.codechef.com/problems/<CODE>", "cpp": "<complete Fast I/O C++17 main() solution>" }
-- "tip": one short direct sentence takeaway (no buzzwords).
+    try {
+      const files = await fetchJson(folder.url, GH_HEADERS);
+      const solFiles = files.filter((f) => f.type === 'file' && detectLang(f.name));
+      if (solFiles.length === 0) continue;
+      const chosen = solFiles.find((f) => /\.cpp$/i.test(f.name)) || solFiles[0];
+      const code = (await fetchText(chosen.download_url)).trim();
+      if (!code || code.length < 15) continue;
 
-Return strictly valid JSON only.`;
-
-  const result = await generateCppWithGemini(prompt);
-  if (
-    result &&
-    Array.isArray(result.leetcode) &&
-    Array.isArray(result.codeforces) &&
-    Array.isArray(result.codechef)
-  ) {
-    return {
-      day: dayNum,
-      theme: `Day ${dayNum} · LC ${lcDiff} · CF ${cf1.difficulty} · CC ${ccBand}`,
-      leetcode: result.leetcode,
-      codeforces: result.codeforces,
-      codechef: result.codechef,
-      tip: typeof result.tip === 'string' ? result.tip : '',
-    };
+      const language = detectLang(chosen.name);
+      picked.push({
+        id,
+        title: `${contestId}${index} · ${name}`,
+        difficulty: language,
+        language,
+        sourceRepo: 'ShazidMashrafi/Codeforces',
+        url: `https://codeforces.com/problemset/problem/${contestId}/${index}`,
+        code,
+        cpp: code,
+        py: code,
+      });
+      usedIds.add(id);
+    } catch {
+      // skip
+    }
   }
-  return null;
+  return picked;
+}
+
+// Pick 2 unique CodeChef solutions from hhhrrrttt222111/CodeChef
+async function fetchCodeChefFromRepo(usedIds, count = 2) {
+  const picked = [];
+  const folders = await fetchJson(
+    'https://api.github.com/repos/hhhrrrttt222111/CodeChef/contents/Beginner',
+    GH_HEADERS
+  );
+
+  for (const folder of folders) {
+    if (picked.length >= count) break;
+    if (folder.type !== 'dir') continue;
+
+    // Parse folder like "A - Books (BIT2A)" or "ATM (HS08TEST)"
+    const codeMatch = folder.name.match(/\(([A-Za-z0-9_]+)\)/);
+    if (!codeMatch) continue;
+    const problemCode = codeMatch[1].toUpperCase();
+    const id = `cc-${problemCode.toLowerCase()}`;
+    if (usedIds.has(id)) continue;
+
+    try {
+      const files = await fetchJson(folder.url, GH_HEADERS);
+      const solFiles = files.filter((f) => f.type === 'file' && detectLang(f.name));
+      if (solFiles.length === 0) continue;
+      const chosen = solFiles.find((f) => /\.cpp$/i.test(f.name)) || solFiles[0];
+      const code = (await fetchText(chosen.download_url)).trim();
+      if (!code || code.length < 15) continue;
+
+      const language = detectLang(chosen.name);
+      picked.push({
+        id,
+        title: `${problemCode} · ${folder.name.replace(/\s*\([^)]+\)/, '').trim()}`,
+        difficulty: language,
+        language,
+        sourceRepo: 'hhhrrrttt222111/CodeChef',
+        url: `https://www.codechef.com/problems/${problemCode}`,
+        code,
+        cpp: code,
+        py: code,
+      });
+      usedIds.add(id);
+    } catch {
+      // skip
+    }
+  }
+  return picked;
 }
 
 async function main() {
@@ -197,7 +227,7 @@ async function main() {
   );
   const solvedCF = new Set(existing?.solvedIds || []);
 
-  // 1. Fetch user's already-accepted Codeforces problems so we NEVER repeat them
+  // 1. Refresh solved Codeforces IDs for kishannishad (best effort)
   try {
     const statusJson = await fetchJson(
       `https://codeforces.com/api/user.status?handle=${encodeURIComponent(CF_HANDLE)}&from=1&count=10000`
@@ -211,90 +241,63 @@ async function main() {
       }
     }
   } catch (err) {
-    console.warn('Warning: keeping previous solvedIds (user.status failed):', err.message);
+    console.warn('Warning: keeping previous solvedIds:', err.message);
   }
 
-  // 2. Fetch full Codeforces rated problemset sorted ascending by rating
-  const probJson = await fetchJson('https://codeforces.com/api/problemset.problems');
-  if (probJson.status !== 'OK' || !Array.isArray(probJson.result?.problems)) {
-    throw new Error('Unexpected Codeforces problemset response');
-  }
-
-  const allRated = probJson.result.problems.filter(
-    (p) => p.contestId && p.index && p.rating && p.name
-  );
-
-  const nextProblems = allRated
-    .sort((a, b) => {
-      if (a.rating !== b.rating) return a.rating - b.rating;
-      if (a.contestId !== b.contestId) return a.contestId - b.contestId;
-      return String(a.index).localeCompare(String(b.index));
-    })
-    .map((p) => ({
-      id: `cf-${p.contestId}${String(p.index).toLowerCase()}`,
-      contestId: p.contestId,
-      index: p.index,
-      title: `${p.contestId}${p.index} · ${p.name}`,
-      difficulty: String(p.rating),
-      url: `https://codeforces.com/problemset/problem/${p.contestId}/${p.index}`,
-    }))
-    .filter((p) => !curatedIds.has(p.id) && !solvedCF.has(p.id))
-    .slice(0, 1000);
-
-  // 3. Build the next day's full C++ solutions:
-  //    - Uses Gemini API if GEMINI_API_KEY secret is set
-  //    - Otherwise ZERO-API-KEY mode pulls real LeetCode C++ solutions directly from GitHub!
+  // 2. Keep previously generated AI/Repo days & compute used IDs so NOTHING repeats
   const aiDays = existing?.aiDays && typeof existing.aiDays === 'object' ? { ...existing.aiDays } : {};
-  if (nextProblems.length >= 2) {
-    const usedIds = new Set([...curatedIds, ...solvedCF]);
-    Object.values(aiDays).forEach((d) => {
-      [...(d.leetcode || []), ...(d.codeforces || []), ...(d.codechef || [])].forEach((q) => {
-        if (q?.id) usedIds.add(q.id);
-      });
-    });
+  // Replace old Day 6 placeholder if it lacked real CF/CC solutions
+  if (aiDays['6'] && !aiDays['6'].codeforces?.[0]?.sourceRepo) {
+    delete aiDays['6'];
+  }
 
-    const highestDay = Math.max(
-      DAILY_PLAN.length,
-      ...Object.keys(aiDays).map((k) => Number(k) || 0)
-    );
-    const targetDay = highestDay + 1;
-    const cfOffset = (targetDay - DAILY_PLAN.length - 1) * 2;
-    const cfPair = nextProblems.slice(cfOffset, cfOffset + 2);
-    if (cfPair.length === 2) {
-      try {
-        let built = null;
-        if (GEMINI_API_KEY) {
-          built = await buildNextAIDay(targetDay, aiDays, cfPair, usedIds);
-          if (built) console.log(`Generated Day ${targetDay} full C++ solutions via Gemini!`);
-        } else {
-          built = await buildNextDayFromGitHub(targetDay, cfPair, usedIds);
-          if (built) console.log(`Built Day ${targetDay} with REAL GitHub C++ solutions (ZERO API key)!`);
-        }
-        if (built) {
-          aiDays[String(targetDay)] = built;
-        }
-      } catch (err) {
-        console.warn(`Warning: auto-feed generation skipped for Day ${targetDay}:`, err.message);
-      }
+  const usedIds = new Set([...curatedIds, ...solvedCF]);
+  for (const d of Object.values(aiDays)) {
+    for (const q of [...(d.leetcode || []), ...(d.codeforces || []), ...(d.codechef || [])]) {
+      if (q?.id) usedIds.add(q.id);
     }
+  }
+
+  const highestDay = Math.max(
+    DAILY_PLAN.length,
+    ...Object.keys(aiDays).map((k) => Number(k) || 0)
+  );
+  const targetDay = highestDay + 1;
+
+  // 3. Fetch real solutions directly from all 3 user-provided GitHub repos (ZERO API KEY!)
+  const [lc, cf, cc] = await Promise.all([
+    fetchLeetCodeFromRepo(usedIds, 4),
+    fetchCodeforcesFromRepo(usedIds, 2),
+    fetchCodeChefFromRepo(usedIds, 2),
+  ]);
+
+  if (lc.length > 0 && cf.length > 0 && cc.length > 0) {
+    aiDays[String(targetDay)] = {
+      day: targetDay,
+      theme: `Day ${targetDay} · Real Solutions from Your 3 GitHub Repos`,
+      leetcode: lc,
+      codeforces: cf,
+      codechef: cc,
+      tip: 'Read the constraints, check the language label, trace one example by hand, then submit cleanly.',
+    };
+    console.log(
+      `Built Day ${targetDay} with REAL solutions: LC=${lc.map((x) => x.language).join('/')}, CF=${cf.map((x) => x.language).join('/')}, CC=${cc.map((x) => x.language).join('/')}`
+    );
   }
 
   const payload = {
     updatedAt: new Date().toISOString(),
     updatedAtIST: `${getISTTimestamp()} IST`,
     cfHandle: CF_HANDLE,
-    cfTotalRated: allRated.length,
     cfSolvedByUser: solvedCF.size,
     solvedIds: Array.from(solvedCF),
-    codeforcesQueue: nextProblems,
+    codeforcesQueue: existing?.codeforcesQueue || [],
     aiDays,
   };
 
   await mkdir(dirname(OUT_FILE), { recursive: true });
   await writeFile(OUT_FILE, JSON.stringify(payload, null, 2) + '\n', 'utf8');
-  console.log(
-    `Updated daily-feed.json: ${nextProblems.length} unsolved CF problems, ${Object.keys(aiDays).length} AI days with full C++ solutions.`
-  );
+  console.log(`Saved daily-feed.json (${Object.keys(aiDays).length} repo-powered days ready).`);
 }
 
 main().catch((err) => {

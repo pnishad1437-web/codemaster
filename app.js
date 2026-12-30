@@ -220,22 +220,30 @@ function markSolved(platform, q) {
   saveState();
 }
 
+function getSolutionPayload(q) {
+  // If fetched from a GitHub repo with a single real language, ALWAYS use that exact code & language!
+  if (q.language && (q.code || q.cpp)) {
+    return { code: q.code || q.cpp, label: q.language };
+  }
+  const lang = state.solutionLang === 'py' ? 'py' : 'cpp';
+  return { code: q[lang], label: lang === 'py' ? 'Python' : 'C++' };
+}
+
 async function launchQuestion(qid) {
   const found = getQuestionById(qid);
   if (!found) return;
   const { q, platform } = found;
-  const lang = state.solutionLang === 'py' ? 'py' : 'cpp';
-  const langLabel = lang === 'py' ? 'Python' : 'C++';
+  const { code, label } = getSolutionPayload(q);
 
   // Open synchronously so mobile popup blockers allow it
   if (isSafeUrl(q.url)) {
     window.open(q.url, '_blank', 'noopener,noreferrer');
   }
 
-  const copied = await copyToClipboard(q[lang]);
+  const copied = await copyToClipboard(code);
   markSolved(platform, q);
   renderAll();
-  showToast(copied ? `📋 ${langLabel} copied! Paste in ${PLATFORMS[platform].name}.` : `↗ Opened ${q.title}`);
+  showToast(copied ? `📋 ${label} copied! Paste in ${PLATFORMS[platform].name}.` : `↗ Opened ${q.title}`);
 }
 
 function openCodeDialog(qid) {
@@ -243,24 +251,29 @@ function openCodeDialog(qid) {
   if (!found) return;
   const { q, platform, day } = found;
   activeDialogQ = q.id;
-  const lang = state.solutionLang === 'py' ? 'py' : 'cpp';
+  const { code, label } = getSolutionPayload(q);
 
   let githubUrl = '';
-  if (platform === 'leetcode') {
+  if (q.sourceRepo) {
+    githubUrl = `https://github.com/${q.sourceRepo}`;
+  } else if (platform === 'leetcode') {
     const slugMatch = q.url.match(/\/problems\/([^/]+)/);
     const slug = slugMatch ? slugMatch[1] : '';
     githubUrl = slug
-      ? `https://github.com/kamyu104/LeetCode-Solutions/blob/master/C%2B%2B/${encodeURIComponent(slug)}.cpp`
-      : 'https://github.com/kamyu104/LeetCode-Solutions/tree/master/C%2B%2B';
+      ? `https://github.com/AnasImloul/Leetcode-Solutions`
+      : 'https://github.com/AnasImloul/Leetcode-Solutions';
+  } else if (platform === 'codeforces') {
+    githubUrl = 'https://github.com/ShazidMashrafi/Codeforces';
   } else {
-    githubUrl = `https://github.com/search?q=${encodeURIComponent(q.title.split('·')[0].trim() + ' ' + PLATFORMS[platform].name + ' cpp')}&type=code`;
+    githubUrl = 'https://github.com/hhhrrrttt222111/CodeChef';
   }
 
-  document.getElementById('code-dialog-badge').textContent = `Day ${day} · ${PLATFORMS[platform].name}`;
+  document.getElementById('code-dialog-badge').textContent = `Day ${day} · ${PLATFORMS[platform].name} · ${label}`;
   document.getElementById('code-dialog-title').textContent = q.title;
-  document.getElementById('code-dialog-body').textContent = q[lang];
+  document.getElementById('code-dialog-body').textContent = code;
   document.getElementById('code-dialog-github').href = githubUrl;
-  document.getElementById('code-dialog-copy-open').textContent = `Copy ${lang === 'py' ? 'Py' : 'C++'} & Open ↗`;
+  document.getElementById('code-dialog-github').textContent = `Source Repo ↗`;
+  document.getElementById('code-dialog-copy-open').textContent = `Copy ${label} & Open ↗`;
   document.getElementById('code-dialog').showModal();
 }
 
@@ -363,12 +376,13 @@ function renderAll() {
       const rows = qs
         .map((q, i) => {
           const isDone = Boolean(state.completedProblemIds[q.id]);
+          const { label: qLang } = getSolutionPayload(q);
           return `
             <div class="q-row">
               <button type="button" class="q-big-btn ${s.short} ${isDone ? 'done' : ''}" data-launch="${escapeHtml(q.id)}">
                 <div class="q-big-meta">
-                  <span>Q${i + 1} · ${escapeHtml(q.difficulty)}</span>
-                  <span>${isDone ? '✓ Done' : `Copy ${langLabel} + Open ↗`}</span>
+                  <span>Q${i + 1} · ${escapeHtml(qLang)}</span>
+                  <span>${isDone ? '✓ Done' : `Copy ${escapeHtml(qLang)} + Open ↗`}</span>
                 </div>
                 <div class="q-big-title">${escapeHtml(q.title)}</div>
               </button>
