@@ -315,6 +315,39 @@ function renderAll() {
     btn.classList.toggle('active', btn.dataset.lang === lang);
   });
 
+  // 7-Day Mobile-First Green Streak Graph
+  const graphEl = document.getElementById('streak-graph');
+  if (graphEl) {
+    let completedDays = 0;
+    let html = '';
+    for (let i = 6; i >= 0; i--) {
+      const key = getDateKeyOffset(i);
+      const total = getTotalForDay(key);
+      const pct = Math.min(100, Math.round((total / 8) * 100));
+      const d = new Date(`${key}T00:00:00`);
+      const dayLabel = i === 0 ? 'Today' : d.toLocaleDateString(undefined, { weekday: 'short' });
+      const complete = total >= 8;
+      if (complete) completedDays += 1;
+      const cls = [
+        'sg-col',
+        complete ? 'complete' : total > 0 ? 'partial' : '',
+        i === 0 ? 'today' : '',
+      ].filter(Boolean).join(' ');
+      html += `
+        <div class="${cls}" title="${escapeHtml(key)}: ${total}/8 solved">
+          <div class="sg-bar-wrap">
+            <div class="sg-bar-fill" style="block-size: ${pct}%"></div>
+            <span class="sg-mark">${complete ? '✓' : total > 0 ? `${total}` : '·'}</span>
+          </div>
+          <span class="sg-day">${escapeHtml(dayLabel)}</span>
+        </div>
+      `;
+    }
+    graphEl.innerHTML = html;
+    const sub = document.getElementById('graph-subtitle');
+    if (sub) sub.textContent = `${completedDays}/7 days green`;
+  }
+
   // Big question sections: 4 LC + 2 CF + 2 CC
   const sections = [
     { id: 'leetcode', title: 'LeetCode', short: 'lc' },
