@@ -1,37 +1,35 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none" role="img" aria-label="CodeMaster Logo">
   <defs>
-    <linearGradient id="cm-bg" x1="8" y1="4" x2="56" y2="60" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#6CE80C"/>
+    <linearGradient id="cm-bg-dark" x1="8" y1="4" x2="56" y2="60" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#22252C"/>
+      <stop offset="55%" stop-color="#111317"/>
+      <stop offset="100%" stop-color="#050608"/>
+    </linearGradient>
+    <linearGradient id="cm-bolt-green" x1="32" y1="12" x2="32" y2="52" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#7CFF1F"/>
       <stop offset="55%" stop-color="#58CC02"/>
-      <stop offset="100%" stop-color="#3B9E00"/>
+      <stop offset="100%" stop-color="#3DA100"/>
     </linearGradient>
-    <linearGradient id="cm-bolt" x1="32" y1="12" x2="32" y2="52" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#FFE45E"/>
-      <stop offset="55%" stop-color="#FFAE00"/>
-      <stop offset="100%" stop-color="#FF7A00"/>
-    </linearGradient>
-    <linearGradient id="cm-gloss" x1="32" y1="0" x2="32" y2="30" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.34"/>
+    <linearGradient id="cm-sheen" x1="32" y1="0" x2="32" y2="28" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.16"/>
       <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0"/>
     </linearGradient>
   </defs>
 
-  <!-- Squircle badge base -->
-  <rect x="2" y="2" width="60" height="60" rx="17" fill="url(#cm-bg)"/>
-  <!-- Subtle bottom bevel for Duolingo-inspired tactile depth -->
-  <path d="M2 41c0 11.6 9.4 21 21 21h18c11.6 0 21-9.4 21-21v4c0 9.4-7.6 17-17 17H19C9.6 62 2 54.4 2 45v-4Z" fill="#2F7F00" fill-opacity="0.45"/>
-  <!-- Top gloss highlight -->
-  <rect x="5" y="4" width="54" height="26" rx="13" fill="url(#cm-gloss)"/>
+  <!-- Obsidian black squircle base with subtle graphite border -->
+  <rect x="2" y="2" width="60" height="60" rx="17" fill="url(#cm-bg-dark)" stroke="#30353F" stroke-width="1.5"/>
+  <!-- Soft top sheen -->
+  <rect x="4" y="4" width="56" height="26" rx="14" fill="url(#cm-sheen)"/>
 
-  <!-- Left code bracket chevron forming winged crest -->
-  <path d="M22.5 21 11.5 32l11 11" stroke="#FFFFFF" stroke-width="5.6" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- Left code bracket chevron -->
+  <path d="M22.5 21 11.5 32l11 11" stroke="#F8FAFC" stroke-width="5.6" stroke-linecap="round" stroke-linejoin="round"/>
 
-  <!-- Right code bracket chevron forming winged crest -->
-  <path d="M41.5 21 52.5 32l-11 11" stroke="#FFFFFF" stroke-width="5.6" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- Right code bracket chevron -->
+  <path d="M41.5 21 52.5 32l-11 11" stroke="#F8FAFC" stroke-width="5.6" stroke-linecap="round" stroke-linejoin="round"/>
 
-  <!-- Center ascending streak slash / lightning bolt crest -->
-  <path d="M35.6 12.5 24.4 33.4h7.4L28.4 51.5 39.6 30.6h-7.4l3.4-18.1Z" fill="url(#cm-bolt)" stroke="#FFFFFF" stroke-width="1.4" stroke-linejoin="round"/>
+  <!-- Center ascending streak lightning bolt in electric green -->
+  <path d="M35.6 12.5 24.4 33.4h7.4L28.4 51.5 39.6 30.6h-7.4l3.4-18.1Z" fill="url(#cm-bolt-green)" stroke="#0A0C0F" stroke-width="1" stroke-linejoin="round"/>
 
-  <!-- Subtle crown dot apex -->
-  <circle cx="32" cy="10.2" r="2.1" fill="#FFF3A1" fill-opacity="0.9"/>
+  <!-- Subtle apex glow dot -->
+  <circle cx="32" cy="10.2" r="2" fill="#A6FF59" fill-opacity="0.9"/>
 </svg>
