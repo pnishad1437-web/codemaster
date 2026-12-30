@@ -286,12 +286,66 @@ function applyTheme() {
   document.getElementById('theme-toggle').textContent = dark ? '☀️' : '🌙';
 }
 
+function generateDynamicTip(dayPlan) {
+  const all = [...dayPlan.leetcode, ...dayPlan.codeforces, ...dayPlan.codechef];
+  const titles = all.map((q) => (q.title || '').toLowerCase()).join(' ');
+  const langSet = new Set(all.map((q) => getSolutionPayload(q).label));
+  const langs = Array.from(langSet).join(' & ');
+  const focus = dayPlan.leetcode[0]?.title || dayPlan.codeforces[0]?.title || 'today’s set';
+
+  if (/(tree|bst|node|trie)/.test(titles)) {
+    return `For tree problems like ${focus}, write down the base case for a null node before anything else.`;
+  }
+  if (/(graph|bfs|dfs|island|path|route|network|cycle)/.test(titles)) {
+    return `Always mark nodes visited the moment you push them to the queue or stack—it avoids silent loops.`;
+  }
+  if (/(dp|dynamic|climb|coin|knapsack|subseq|lis|lcs|edit distance|jump|house robber|paint)/.test(titles)) {
+    return `Start DP by defining what one state means in plain words; the transition usually follows right after.`;
+  }
+  if (/(binary search|search|kth|median|bound|rotated)/.test(titles)) {
+    return `Check your loop condition and mid update once before submitting binary search—off-by-one bugs hide there.`;
+  }
+  if (/(stack|parenthes|bracket|queue|heap|priority|lru)/.test(titles)) {
+    return `A stack or heap often turns a messy scanning problem into a single clean pass.`;
+  }
+  if (/(matrix|grid|board|spiral|square|maze)/.test(titles)) {
+    return `Test grid problems on a 1x1 and 2x2 case first so boundary checks don’t surprise you.`;
+  }
+  if (/(string|palindrom|anagram|word|char|substring|prefix|text)/.test(titles)) {
+    return `String bugs usually come from edge lengths like 0 or 1—check those right after reading the input.`;
+  }
+  if (/(bit|xor|mask|binary|and|or)/.test(titles)) {
+    return `For bit problems like ${focus}, testing 3–4 binary numbers on paper makes the pattern click fast.`;
+  }
+  if (/(math|prime|gcd|mod|sum|count|number|digit|div|factor|pair)/.test(titles)) {
+    return `Watch out for integer overflow—switch to long long in C++ whenever products or sums can grow big.`;
+  }
+  if (/(sort|interval|merge|greedy|meeting)/.test(titles)) {
+    return `Sorting the input first often exposes a simple greedy rule you can prove in two lines.`;
+  }
+
+  const rotated = [
+    `Solving ${focus} reminded me to trace one small example by hand before touching the keyboard.`,
+    `Today’s mix (${langs}) went smoother once I checked constraints before picking the data structure.`,
+    `Writing out the edge cases for ${focus} first saved me from at least one wrong submission.`,
+    `Small habit that helps: after getting Accepted on ${focus}, look back at why the time complexity works.`,
+  ];
+  return rotated[(dayPlan.day - 1) % rotated.length];
+}
+
+function getTipForDay(dayPlan) {
+  const savedTip = state.customTips[String(dayPlan.day)];
+  if (savedTip !== undefined) return savedTip;
+  if (DEFAULT_DAY_TIPS[dayPlan.day]) return DEFAULT_DAY_TIPS[dayPlan.day];
+  return generateDynamicTip(dayPlan);
+}
+
 function buildLinkedInPost(dayPlan, tipText) {
   const lcNames = dayPlan.leetcode.map((q) => q.title).join(', ');
   const cfNames = dayPlan.codeforces.map((q) => q.title.replace(' · ', ' ')).join(', ');
   const ccNames = dayPlan.codechef.map((q) => q.title.replace(' · ', ' ')).join(', ');
   const streak = Math.max(calculateStreak(), 1);
-  const tip = (tipText || DEFAULT_DAY_TIPS[dayPlan.day] || 'Small daily reps beat weekend marathons.').trim();
+  const tip = (tipText || getTipForDay(dayPlan)).trim();
 
   return [
     `Day ${streak} of solving 8 coding problems a day.`,
@@ -408,10 +462,9 @@ function renderAll() {
     })
     .join('');
 
-  // LinkedIn post
+  // LinkedIn post (always syncs with today's exact questions + tailored Tip of the Day)
   const tipInput = document.getElementById('linkedin-tip-input');
-  const savedTip = state.customTips[String(dayPlan.day)];
-  const tipVal = savedTip !== undefined ? savedTip : (dayPlan.tip || DEFAULT_DAY_TIPS[dayPlan.day] || '');
+  const tipVal = getTipForDay(dayPlan);
   if (document.activeElement !== tipInput) tipInput.value = tipVal;
   document.getElementById('linkedin-post-preview').value = buildLinkedInPost(dayPlan, tipVal);
 
