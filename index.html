@@ -6,6 +6,11 @@
   <meta name="robots" content="noindex, nofollow, noarchive, nosnippet" />
   <meta name="googlebot" content="noindex, nofollow, noarchive, nosnippet" />
   <meta name="theme-color" content="#111317" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="CodeMaster" />
+  <link rel="manifest" href="./manifest.json" />
   <title>CodeMaster</title>
   <link rel="icon" type="image/svg+xml" href="./assets/logo.svg" />
   <link rel="apple-touch-icon" href="./assets/logo.svg" />
@@ -50,6 +55,7 @@
       </div>
 
       <div class="topbar-actions">
+        <button type="button" class="icon-btn" id="btn-install-app" aria-label="Install app" title="Install app" hidden>⬇️</button>
         <button type="button" class="icon-btn" id="theme-toggle" aria-label="Toggle theme" title="Toggle theme">🌙</button>
         <button type="button" class="icon-btn" id="btn-lock" aria-label="Lock app" title="Lock app">🔒</button>
       </div>

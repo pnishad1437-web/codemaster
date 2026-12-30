@@ -1,0 +1,19 @@
+{
+  "name": "CodeMaster",
+  "short_name": "CodeMaster",
+  "description": "Personal daily coding streak tracker for LeetCode, Codeforces, and CodeChef.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0c1014",
+  "theme_color": "#111317",
+  "icons": [
+    {
+      "src": "./assets/logo.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

@@ -43,9 +43,18 @@ async function sha256Hex(str) {
     .join('');
 }
 
+let deferredInstallPrompt = null;
+
+function isRunningStandalone() {
+  return (
+    window.matchMedia('(display-mode: standalone)').matches ||
+    window.navigator.standalone === true
+  );
+}
+
 function isUnlocked() {
   try {
-    return sessionStorage.getItem(SESSION_UNLOCK_KEY) === '1';
+    return localStorage.getItem(SESSION_UNLOCK_KEY) === '1';
   } catch {
     return false;
   }
@@ -58,7 +67,7 @@ function showUnlockedUI() {
 
 function lockApp() {
   try {
-    sessionStorage.removeItem(SESSION_UNLOCK_KEY);
+    localStorage.removeItem(SESSION_UNLOCK_KEY);
   } catch {
     // ignore
   }
@@ -666,7 +675,7 @@ function init() {
       failedAttempts = 0;
       errEl.hidden = true;
       try {
-        sessionStorage.setItem(SESSION_UNLOCK_KEY, '1');
+        localStorage.setItem(SESSION_UNLOCK_KEY, '1');
       } catch {
         // ignore
       }
@@ -686,6 +695,40 @@ function init() {
       document.getElementById('lock-pass').value = '';
     }
   });
+
+  // Register Service Worker so Android/Chrome installs as a full standalone app (no URL bar!)
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('./sw.js').catch(() => {});
+  }
+
+  // Install / Add to Home Screen button (auto-hides once installed)
+  const installBtn = document.getElementById('btn-install-app');
+  const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) && !window.MSStream;
+  if (installBtn && !isRunningStandalone()) {
+    if (isIOS) installBtn.hidden = false;
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      deferredInstallPrompt = e;
+      if (!isRunningStandalone()) installBtn.hidden = false;
+    });
+    window.addEventListener('appinstalled', () => {
+      deferredInstallPrompt = null;
+      installBtn.hidden = true;
+      showToast('✅ CodeMaster installed!');
+    });
+    installBtn.addEventListener('click', async () => {
+      if (deferredInstallPrompt) {
+        deferredInstallPrompt.prompt();
+        const { outcome } = await deferredInstallPrompt.userChoice;
+        deferredInstallPrompt = null;
+        if (outcome === 'accepted') installBtn.hidden = true;
+      } else if (isIOS) {
+        showToast('Tap Share (⬆️) → "Add to Home Screen"');
+      } else {
+        showToast('Open browser menu (⋮) → "Install app"');
+      }
+    });
+  }
 
   if (isUnlocked()) {
     showUnlockedUI();
