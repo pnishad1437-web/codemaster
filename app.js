@@ -255,14 +255,15 @@ function getSolutionPayload(q) {
   return { code: q[lang], label: lang === 'py' ? 'Python' : 'C++' };
 }
 
-async function launchQuestion(qid) {
+async function launchQuestion(qid, skipWindowOpen = false) {
   const found = getQuestionById(qid);
   if (!found) return;
   const { q, platform } = found;
   const { code, label } = getSolutionPayload(q);
 
-  // Open synchronously so mobile popup blockers allow it
-  if (isSafeUrl(q.url)) {
+  // Only call window.open when triggered from a non-anchor button (like modal Copy & Open).
+  // Real <a href="..."> taps let Android App Links jump straight into the native LeetCode app!
+  if (!skipWindowOpen && isSafeUrl(q.url)) {
     window.open(q.url, '_blank', 'noopener,noreferrer');
   }
 
@@ -457,15 +458,22 @@ function renderAll() {
         .map((q, i) => {
           const isDone = Boolean(state.completedProblemIds[q.id]);
           const { label: qLang } = getSolutionPayload(q);
+          const safeUrl = isSafeUrl(q.url) ? escapeHtml(q.url) : '#';
           return `
             <div class="q-row">
-              <button type="button" class="q-big-btn ${s.short} ${isDone ? 'done' : ''}" data-launch="${escapeHtml(q.id)}">
+              <a
+                href="${safeUrl}"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="q-big-btn ${s.short} ${isDone ? 'done' : ''}"
+                data-launch="${escapeHtml(q.id)}"
+              >
                 <div class="q-big-meta">
                   <span>Q${i + 1} · ${escapeHtml(qLang)}</span>
                   <span>${isDone ? '✓ Done' : `Copy ${escapeHtml(qLang)} + Open ↗`}</span>
                 </div>
                 <div class="q-big-title">${escapeHtml(q.title)}</div>
-              </button>
+              </a>
               <button type="button" class="q-code-btn" data-view="${escapeHtml(q.id)}" aria-label="View code for ${escapeHtml(q.title)}">
                 Code
               </button>
@@ -756,7 +764,7 @@ function init() {
 
   document.addEventListener('click', (e) => {
     const launch = e.target.closest('[data-launch]');
-    if (launch) return launchQuestion(launch.dataset.launch);
+    if (launch) return launchQuestion(launch.dataset.launch, launch.tagName === 'A');
     const view = e.target.closest('[data-view]');
     if (view) return openCodeDialog(view.dataset.view);
     const lang = e.target.closest('[data-lang]');
@@ -776,7 +784,7 @@ function init() {
 
   document.getElementById('btn-linkedin-post').addEventListener('click', async () => {
     const text = document.getElementById('linkedin-post-preview').value;
-    window.open(LINKEDIN_COMPOSE_URL, '_blank', 'noopener,noreferrer');
+    // Real <a href> handles opening LinkedIn natively so Android App Links open the LinkedIn app!
     const ok = await copyToClipboard(text);
     showToast(ok ? '📋 Post copied! Paste in LinkedIn.' : '↗ Opened LinkedIn');
   });
