@@ -473,8 +473,13 @@ function renderAll() {
           const isDone = Boolean(state.completedProblemIds[q.id]);
           const { label: qLang } = getSolutionPayload(q);
           const safeUrl = isSafeUrl(q.url) ? escapeHtml(buildDirectAppUrl(q.url, s.id)) : '#';
+          let cfSubmitUrl = '';
+          if (s.id === 'codeforces') {
+            const m = q.url.match(/\/problemset\/problem\/(\d+)\/([A-Za-z0-9]+)/);
+            if (m) cfSubmitUrl = `https://codeforces.com/problemset/submit/${m[1]}/${m[2]}`;
+          }
           return `
-            <div class="q-row">
+            <div class="q-row ${cfSubmitUrl ? 'has-submit' : ''}">
               <a
                 href="${safeUrl}"
                 ${IS_ANDROID && s.id === 'leetcode' ? '' : 'target="_blank" rel="noopener noreferrer"'}
@@ -490,6 +495,7 @@ function renderAll() {
               <button type="button" class="q-code-btn" data-view="${escapeHtml(q.id)}" aria-label="View code for ${escapeHtml(q.title)}">
                 Code
               </button>
+              ${cfSubmitUrl ? `<a href="${escapeHtml(cfSubmitUrl)}" target="_blank" rel="noopener noreferrer" class="q-code-btn submit-link" aria-label="Open Codeforces submit page for ${escapeHtml(q.title)}">Submit</a>` : ''}
             </div>
           `;
         })

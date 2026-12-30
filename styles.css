@@ -483,6 +483,18 @@ textarea:focus-visible {
   gap: 0.5rem;
 }
 
+.q-row.has-submit {
+  grid-template-columns: minmax(0, 1fr) 62px 62px;
+}
+
+.q-code-btn.submit-link {
+  text-decoration: none;
+  background: var(--cf);
+  color: #ffffff;
+  border-color: var(--cf-dark);
+  font-size: 0.78rem;
+}
+
 .q-big-btn {
   min-block-size: 68px;
   border: 0;
