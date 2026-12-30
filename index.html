@@ -1,0 +1,529 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CodeMaster — Daily CP &amp; DSA Streak Tracker</title>
+  <meta name="description" content="A Duolingo-inspired daily practice tracker for LeetCode (4/day), Codeforces (2/day), and CodeChef (2/day) with live Codeforces sync, mastery path, and completion calculator." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800;900&family=Inter:wght@500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Left Navigation Sidebar -->
+    <aside class="sidebar" aria-label="Primary navigation">
+      <a href="#path" class="brand" data-nav="path">
+        <span class="brand-mascot" aria-hidden="true">
+          <svg viewBox="0 0 40 40" width="38" height="38" fill="none">
+            <rect width="40" height="40" rx="12" fill="#58CC02"/>
+            <path d="M10 15c0-4.4 4.5-7 10-7s10 2.6 10 7v10c0 4.4-4.5 7-10 7s-10-2.6-10-7V15Z" fill="#7CE02C"/>
+            <circle cx="15" cy="18" r="4.5" fill="#fff"/>
+            <circle cx="25" cy="18" r="4.5" fill="#fff"/>
+            <circle cx="15.8" cy="18" r="2.2" fill="#1F2937"/>
+            <circle cx="24.2" cy="18" r="2.2" fill="#1F2937"/>
+            <path d="M17.5 22.5h5l-2.5 3.6-2.5-3.6Z" fill="#FF9600"/>
+            <path d="M12 27.5l3 2.5m13-2.5-3 2.5" stroke="#46A302" stroke-width="2.2" stroke-linecap="round"/>
+          </svg>
+        </span>
+        <span class="brand-name">codemaster</span>
+      </a>
+
+      <nav class="nav-list">
+        <button type="button" class="nav-item active" data-tab="path" aria-current="page">
+          <span class="nav-icon" aria-hidden="true">🗺️</span>
+          <span class="nav-label">Path</span>
+        </button>
+        <button type="button" class="nav-item" data-tab="quests">
+          <span class="nav-icon" aria-hidden="true">🎯</span>
+          <span class="nav-label">Quests</span>
+          <span class="nav-badge" id="nav-quest-badge">0/8</span>
+        </button>
+        <button type="button" class="nav-item" data-tab="stats">
+          <span class="nav-icon" aria-hidden="true">📊</span>
+          <span class="nav-label">Stats</span>
+        </button>
+        <button type="button" class="nav-item" data-tab="profiles">
+          <span class="nav-icon" aria-hidden="true">👤</span>
+          <span class="nav-label">Profiles</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <button type="button" class="theme-toggle" id="theme-toggle" aria-label="Toggle dark mode">
+          <span id="theme-icon" aria-hidden="true">🌙</span>
+          <span id="theme-label">Dark Mode</span>
+        </button>
+      </div>
+    </aside>
+
+    <!-- Main Center Workspace -->
+    <main class="main-content" id="main-content">
+      <!-- Mobile Top Bar -->
+      <header class="mobile-header" aria-label="Daily quick stats">
+        <span class="mobile-brand">codemaster</span>
+        <div class="stat-pills compact">
+          <span class="stat-pill streak" title="Day streak">🔥 <strong id="m-streak">0</strong></span>
+          <span class="stat-pill xp" title="Total XP">⚡ <strong id="m-xp">0</strong></span>
+          <span class="stat-pill daily" title="Today's goal">🎯 <strong id="m-daily">0/8</strong></span>
+        </div>
+      </header>
+
+      <!-- TAB 1: LEARNING PATH -->
+      <section class="tab-panel active" id="panel-path" aria-labelledby="heading-path">
+        <div class="hero-card">
+          <div class="hero-copy">
+            <p class="hero-eyebrow" id="today-date-label">Today's Mission</p>
+            <h1 id="heading-path">Master LeetCode, Codeforces &amp; CodeChef</h1>
+            <p class="hero-subtitle">
+              Keep your streak alive by hitting your daily <strong>4 LeetCode + 2 Codeforces + 2 CodeChef</strong> target every day.
+            </p>
+            <div class="hero-actions">
+              <button type="button" class="btn btn-primary" data-goto="quests">
+                Log Today's Solves
+              </button>
+              <button type="button" class="btn btn-ghost" id="btn-hero-sync">
+                Sync Profiles
+              </button>
+            </div>
+          </div>
+
+          <div class="progress-ring-wrapper hero-ring">
+            <progress
+              id="daily-ring"
+              class="progress-ring"
+              value="0"
+              max="100"
+              aria-label="Daily goal completion"
+              aria-valuetext="0 of 8 problems solved today"
+            ></progress>
+            <div class="progress-ring-content" aria-hidden="true">
+              <strong id="ring-count">0/8</strong>
+              <span>today</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Day-wise Question Launchpad (4 LC + 2 CF + 2 CC) -->
+        <section class="card launchpad-card" aria-label="Day-wise non-repeating question launchpad">
+          <div class="launchpad-top">
+            <div>
+              <p class="hero-eyebrow txt-green" id="day-theme-label">Day 1 · Warmup Foundations</p>
+              <h2>Today's 8 Direct Questions</h2>
+              <p class="muted small">Strict hierarchy (Easy → Medium → Hard). <strong>Zero repeats.</strong> Click any button to copy its C++ solution &amp; open the direct problem page.</p>
+            </div>
+            <div class="launchpad-controls">
+              <div class="lang-toggle" role="group" aria-label="Solution language">
+                <button type="button" class="lang-btn active" data-lang="cpp">C++</button>
+                <button type="button" class="lang-btn" data-lang="py">Python</button>
+              </div>
+              <div class="day-nav" role="group" aria-label="Switch day">
+                <button type="button" class="day-step-btn" id="day-prev" aria-label="Previous day">‹</button>
+                <span class="day-pill" id="day-current-label">Day 1 / 5</span>
+                <button type="button" class="day-step-btn" id="day-next" aria-label="Next day">›</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="day-pills" id="day-pills" aria-label="Jump to day"></div>
+
+          <div class="journey-bar">
+            <div class="journey-bar-head">
+              <strong>4,000-Problem Journey (500 Days)</strong>
+              <span id="journey-progress-label" class="muted small">0 / 4,000 unique completed · Live CF catalog loading</span>
+            </div>
+            <progress id="journey-progress-bar" class="pbar pbar-green" value="0" max="4000" aria-label="4000 problem journey progress"></progress>
+          </div>
+
+          <div class="launch-sections" id="launch-sections"></div>
+        </section>
+
+        <!-- Daily 11:59 PM IST Renewal & Reminder Card -->
+        <section class="card reminder-card" aria-label="Daily 11:59 PM IST renewal and notification reminder">
+          <div class="reminder-info">
+            <span class="reminder-icon" aria-hidden="true">🔔</span>
+            <div>
+              <h2>Daily 11:59 PM IST Auto-Renewal</h2>
+              <p class="muted small" id="reminder-status">Your next day's 8 questions + C++ solutions renew automatically at 11:59 PM IST every day. Solve anytime.</p>
+            </div>
+          </div>
+          <div class="reminder-actions">
+            <input type="time" id="reminder-time" value="23:59" aria-label="Reminder time (IST)" class="time-input" />
+            <button type="button" class="btn btn-primary small" id="btn-toggle-reminder">Enable 11:59 PM IST Alert</button>
+            <button type="button" class="btn btn-ghost small" id="btn-renew-now">Renew Next Day</button>
+            <button type="button" class="btn btn-ghost small" id="btn-test-reminder">Test</button>
+            <button type="button" class="btn btn-ghost small" id="btn-download-ics">Add to Calendar (.ics)</button>
+          </div>
+        </section>
+
+        <!-- Daily LinkedIn Streak Post Card -->
+        <section class="card linkedin-card" aria-label="Daily LinkedIn post generator">
+          <div class="linkedin-head">
+            <div class="reminder-info">
+              <span class="platform-dot li" aria-hidden="true">in</span>
+              <div>
+                <h2>Daily LinkedIn Post</h2>
+                <p class="muted small">Short, direct, no buzzwords. Copies to your clipboard and opens LinkedIn’s post box.</p>
+              </div>
+            </div>
+            <a href="https://www.linkedin.com/in/kishannishad" target="_blank" rel="noopener noreferrer" class="btn btn-ghost small">My LinkedIn ↗</a>
+          </div>
+
+          <label class="field">
+            <span>One short tip / what you learned today</span>
+            <input id="linkedin-tip-input" type="text" maxlength="160" placeholder="Short takeaway from today's problems..." />
+          </label>
+
+          <label class="field">
+            <span>Post preview (ready to paste)</span>
+            <textarea id="linkedin-post-preview" class="linkedin-textarea" rows="8" readonly aria-label="LinkedIn post preview"></textarea>
+          </label>
+
+          <div class="linkedin-actions">
+            <button type="button" class="btn btn-linkedin" id="btn-linkedin-post">Copy Post &amp; Open LinkedIn ↗</button>
+            <button type="button" class="btn btn-ghost small" id="btn-linkedin-copy">Copy Only</button>
+          </div>
+        </section>
+
+        <!-- Quick Daily Tap Cards -->
+        <div class="daily-trio" aria-label="Quick daily progress controls">
+          <article class="platform-tile lc" data-platform="leetcode">
+            <div class="tile-top">
+              <span class="tile-chip">LeetCode</span>
+              <span class="tile-target" id="tile-lc-count">0 / 4</span>
+            </div>
+            <progress id="tile-lc-bar" class="pbar pbar-lc" value="0" max="4" aria-label="LeetCode daily progress"></progress>
+            <div class="tile-actions">
+              <button type="button" class="btn-step" data-quick-delta="-1" data-platform="leetcode" aria-label="Remove one LeetCode solve today">−</button>
+              <button type="button" class="btn-step-add lc" data-quick-delta="1" data-platform="leetcode">+1 Solve</button>
+            </div>
+          </article>
+
+          <article class="platform-tile cf" data-platform="codeforces">
+            <div class="tile-top">
+              <span class="tile-chip">Codeforces</span>
+              <span class="tile-target" id="tile-cf-count">0 / 2</span>
+            </div>
+            <progress id="tile-cf-bar" class="pbar pbar-cf" value="0" max="2" aria-label="Codeforces daily progress"></progress>
+            <div class="tile-actions">
+              <button type="button" class="btn-step" data-quick-delta="-1" data-platform="codeforces" aria-label="Remove one Codeforces solve today">−</button>
+              <button type="button" class="btn-step-add cf" data-quick-delta="1" data-platform="codeforces">+1 Solve</button>
+            </div>
+          </article>
+
+          <article class="platform-tile cc" data-platform="codechef">
+            <div class="tile-top">
+              <span class="tile-chip">CodeChef</span>
+              <span class="tile-target" id="tile-cc-count">0 / 2</span>
+            </div>
+            <progress id="tile-cc-bar" class="pbar pbar-cc" value="0" max="2" aria-label="CodeChef daily progress"></progress>
+            <div class="tile-actions">
+              <button type="button" class="btn-step" data-quick-delta="-1" data-platform="codechef" aria-label="Remove one CodeChef solve today">−</button>
+              <button type="button" class="btn-step-add cc" data-quick-delta="1" data-platform="codechef">+1 Solve</button>
+            </div>
+          </article>
+        </div>
+
+        <!-- Duolingo-Style Winding Path -->
+        <div class="path-container" id="path-container" aria-label="Mastery path units"></div>
+      </section>
+
+      <!-- TAB 2: DAILY QUESTS & LOGGER -->
+      <section class="tab-panel" id="panel-quests" aria-labelledby="heading-quests">
+        <div class="section-header">
+          <div>
+            <h1 id="heading-quests">Daily Quests</h1>
+            <p class="muted">Complete all 3 platform quotas today for the <strong>+50 XP Triple Crown bonus</strong>.</p>
+          </div>
+          <span class="xp-pill" id="today-xp-pill">0 XP today</span>
+        </div>
+
+        <div class="card log-form-card">
+          <h2>Log a Solved Problem</h2>
+          <form id="solve-form" class="solve-form">
+            <label class="field">
+              <span>Platform</span>
+              <select id="solve-platform" name="platform" required>
+                <option value="leetcode">LeetCode (+20 XP)</option>
+                <option value="codeforces">Codeforces (+30 XP)</option>
+                <option value="codechef">CodeChef (+25 XP)</option>
+              </select>
+            </label>
+            <label class="field field-wide">
+              <span>Problem title or ID (optional)</span>
+              <input id="solve-title" name="title" type="text" placeholder="e.g., 146. LRU Cache or CF 1985C" maxlength="80" />
+            </label>
+            <label class="field">
+              <span>Difficulty / Rating</span>
+              <input id="solve-diff" name="difficulty" type="text" placeholder="Medium / 1200" maxlength="24" />
+            </label>
+            <label class="field field-wide">
+              <span>Problem URL (optional)</span>
+              <input id="solve-url" name="url" type="url" placeholder="https://leetcode.com/problems/..." />
+            </label>
+            <button type="submit" class="btn btn-primary">Mark Solved</button>
+          </form>
+        </div>
+
+        <div class="card">
+          <div class="card-row">
+            <h2>Last 7 Days vs. 8/Day Goal</h2>
+            <span class="muted small">Goal line: 8 solves</span>
+          </div>
+          <div class="week-chart" id="week-chart" aria-label="Last 7 days solved problems chart"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-row">
+            <h2>Recent Solve Log</h2>
+            <span class="muted small" id="log-count-label">0 entries</span>
+          </div>
+          <ul class="solve-log" id="solve-log"></ul>
+        </div>
+      </section>
+
+      <!-- TAB 3: STATS & COMPLETION CALCULATOR -->
+      <section class="tab-panel" id="panel-stats" aria-labelledby="heading-stats">
+        <div class="section-header">
+          <div>
+            <h1 id="heading-stats">Stats &amp; Completion Calculator</h1>
+            <p class="muted">Estimated problem totals across all three platforms (late 2026) and how long your daily pace takes.</p>
+          </div>
+        </div>
+
+        <div class="kpi-grid">
+          <article class="card kpi-card lc">
+            <span class="kpi-label">LeetCode Total</span>
+            <strong class="kpi-value">~4,110</strong>
+            <span class="kpi-sub">975 Easy · 2,146 Med · 989 Hard</span>
+          </article>
+          <article class="card kpi-card cf">
+            <span class="kpi-label">Codeforces Total</span>
+            <strong class="kpi-value">~11,550</strong>
+            <span class="kpi-sub">~116 problemset pages, growing weekly</span>
+          </article>
+          <article class="card kpi-card cc">
+            <span class="kpi-label">CodeChef Total</span>
+            <strong class="kpi-value">~5,000+</strong>
+            <span class="kpi-sub">Practice + archived contests + tracks</span>
+          </article>
+          <article class="card kpi-card total">
+            <span class="kpi-label">Combined Archive</span>
+            <strong class="kpi-value">~20,660+</strong>
+            <span class="kpi-sub">All 3 platforms combined</span>
+          </article>
+        </div>
+
+        <div class="card">
+          <h2>Interactive Pace Calculator</h2>
+          <p class="muted small">Adjust your daily targets to see how many days and years it takes to finish each archive from your current solved counts.</p>
+
+          <div class="calc-sliders">
+            <label class="slider-row">
+              <span class="slider-head">
+                <strong class="txt-lc">LeetCode / day</strong>
+                <span id="calc-lc-rate-val">4</span>
+              </span>
+              <input id="calc-lc-rate" type="range" min="1" max="15" value="4" />
+            </label>
+            <label class="slider-row">
+              <span class="slider-head">
+                <strong class="txt-cf">Codeforces / day</strong>
+                <span id="calc-cf-rate-val">2</span>
+              </span>
+              <input id="calc-cf-rate" type="range" min="1" max="15" value="2" />
+            </label>
+            <label class="slider-row">
+              <span class="slider-head">
+                <strong class="txt-cc">CodeChef / day</strong>
+                <span id="calc-cc-rate-val">2</span>
+              </span>
+              <input id="calc-cc-rate" type="range" min="1" max="15" value="2" />
+            </label>
+          </div>
+
+          <div class="calc-results" id="calc-results"></div>
+
+          <div class="callout-tip">
+            <strong>Pro tip:</strong> Finishing all ~20,660 problems takes ~15.8 years at 4/2/2 (Codeforces is the longest). A focused milestone—say <strong>1,200 LeetCode + 1,000 Codeforces + 800 CodeChef (3,000 problems)</strong>—takes just <strong>~1 year</strong> at 8 problems/day!
+          </div>
+        </div>
+
+        <div class="card">
+          <h2>Lifetime Progress Toward Full Archive</h2>
+          <div class="lifetime-bars" id="lifetime-bars"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-row">
+            <h2>12-Week Streak Heatmap</h2>
+            <span class="muted small">Darker green = more problems solved</span>
+          </div>
+          <div class="heatmap" id="heatmap" aria-label="12-week coding activity heatmap"></div>
+        </div>
+      </section>
+
+      <!-- TAB 4: PROFILES & SYNC -->
+      <section class="tab-panel" id="panel-profiles" aria-labelledby="heading-profiles">
+        <div class="section-header">
+          <div>
+            <h1 id="heading-profiles">Connected Profiles</h1>
+            <p class="muted">Enter your username or paste your full profile URL. Codeforces syncs live via its official public API.</p>
+          </div>
+          <button type="button" class="btn btn-primary" id="btn-sync-all">Sync Now</button>
+        </div>
+
+        <div class="profile-grid">
+          <article class="card profile-card lc">
+            <div class="profile-head">
+              <span class="platform-dot lc" aria-hidden="true">LC</span>
+              <div>
+                <h2>LeetCode</h2>
+                <span class="muted small" id="lc-sync-status">Not synced yet</span>
+              </div>
+            </div>
+            <label class="field">
+              <span>Username or Profile URL</span>
+              <input id="input-lc-handle" type="text" placeholder="e.g. your_username or leetcode.com/u/..." />
+            </label>
+            <label class="field">
+              <span>Total Solved (manual override / synced)</span>
+              <input id="input-lc-total" type="number" min="0" max="10000" value="0" />
+            </label>
+            <div class="profile-actions">
+              <a id="link-lc-profile" href="https://leetcode.com" target="_blank" rel="noopener noreferrer" class="btn btn-ghost small">Open Profile ↗</a>
+            </div>
+          </article>
+
+          <article class="card profile-card cf">
+            <div class="profile-head">
+              <span class="platform-dot cf" aria-hidden="true">CF</span>
+              <div>
+                <h2>Codeforces</h2>
+                <span class="muted small" id="cf-sync-status">Live API sync ready</span>
+              </div>
+            </div>
+            <label class="field">
+              <span>Handle or Profile URL</span>
+              <input id="input-cf-handle" type="text" placeholder="e.g. tourist or codeforces.com/profile/..." />
+            </label>
+            <label class="field">
+              <span>Total Solved (auto-synced from CF API)</span>
+              <input id="input-cf-total" type="number" min="0" max="20000" value="0" />
+            </label>
+            <div class="profile-meta" id="cf-meta"></div>
+            <div class="profile-actions">
+              <a id="link-cf-profile" href="https://codeforces.com" target="_blank" rel="noopener noreferrer" class="btn btn-ghost small">Open Profile ↗</a>
+            </div>
+          </article>
+
+          <article class="card profile-card cc">
+            <div class="profile-head">
+              <span class="platform-dot cc" aria-hidden="true">CC</span>
+              <div>
+                <h2>CodeChef</h2>
+                <span class="muted small" id="cc-sync-status">Not synced yet</span>
+              </div>
+            </div>
+            <label class="field">
+              <span>Username or Profile URL</span>
+              <input id="input-cc-handle" type="text" placeholder="e.g. your_handle or codechef.com/users/..." />
+            </label>
+            <label class="field">
+              <span>Total Solved (manual override / synced)</span>
+              <input id="input-cc-total" type="number" min="0" max="20000" value="0" />
+            </label>
+            <div class="profile-actions">
+              <a id="link-cc-profile" href="https://www.codechef.com" target="_blank" rel="noopener noreferrer" class="btn btn-ghost small">Open Profile ↗</a>
+            </div>
+          </article>
+        </div>
+
+        <div class="card backup-card">
+          <div>
+            <h2>Backup &amp; Restore</h2>
+            <p class="muted small">Your progress is saved automatically in your browser. Export JSON anytime for safekeeping.</p>
+          </div>
+          <div class="backup-actions">
+            <button type="button" class="btn btn-primary" id="btn-save-profiles">Save Profiles</button>
+            <button type="button" class="btn btn-ghost" id="btn-export-data">Export JSON</button>
+            <label class="btn btn-ghost file-btn">
+              Import JSON
+              <input type="file" id="input-import-data" accept="application/json" hidden />
+            </label>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Right Rail (Desktop) -->
+    <aside class="right-rail" aria-label="Streak and quest summary">
+      <div class="stat-pills desktop">
+        <div class="stat-pill streak" title="Current day streak">
+          <span>🔥</span>
+          <strong id="d-streak">0</strong>
+        </div>
+        <div class="stat-pill xp" title="Total XP earned">
+          <span>⚡</span>
+          <strong id="d-xp">0</strong>
+        </div>
+        <div class="stat-pill shield" title="Streak freeze shields">
+          <span>🛡️</span>
+          <strong id="d-shields">2</strong>
+        </div>
+      </div>
+
+      <section class="rail-card">
+        <div class="rail-head">
+          <h2>Daily Quests</h2>
+          <button type="button" class="link-btn" data-goto="quests">View all</button>
+        </div>
+        <div class="quest-list" id="rail-quests"></div>
+      </section>
+
+      <section class="rail-card">
+        <div class="rail-head">
+          <h2>Total Progress</h2>
+          <button type="button" class="link-btn" data-goto="stats">Calculator</button>
+        </div>
+        <div class="rail-totals" id="rail-totals"></div>
+      </section>
+
+      <section class="rail-card">
+        <div class="rail-head">
+          <h2>Your Profiles</h2>
+          <button type="button" class="link-btn" data-goto="profiles">Edit</button>
+        </div>
+        <ul class="rail-profiles" id="rail-profiles"></ul>
+      </section>
+    </aside>
+  </div>
+
+  <!-- Node Detail Modal (Native Dialog with Light Dismiss) -->
+  <dialog id="node-dialog" closedby="any" aria-labelledby="node-dialog-title">
+    <div class="dialog-inner">
+      <div class="dialog-header">
+        <span class="dialog-badge" id="node-dialog-badge">Unit 1</span>
+        <button type="button" class="dialog-close" id="node-dialog-close" aria-label="Close modal">✕</button>
+      </div>
+      <h2 id="node-dialog-title">Node Title</h2>
+      <p id="node-dialog-desc" class="muted"></p>
+      <div class="dialog-meta" id="node-dialog-meta"></div>
+      <div class="dialog-links" id="node-dialog-links"></div>
+      <div class="dialog-actions">
+        <button type="button" class="btn btn-primary" id="node-dialog-log">+1 Solve on this Platform</button>
+        <button type="button" class="btn btn-ghost" id="node-dialog-cancel">Close</button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- Toast Status Region -->
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
+  <!-- Confetti Canvas -->
+  <canvas id="confetti-canvas" class="confetti-canvas" aria-hidden="true"></canvas>
+
+  <script type="module" src="./app.js"></script>
+</body>
+</html>
