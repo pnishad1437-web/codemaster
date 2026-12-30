@@ -139,9 +139,20 @@ export async function fetchLiveCFCatalog(solvedIds = {}) {
   return problems;
 }
 
-export function getDynamicDayPlan(day, cfCatalog = []) {
+export function getDynamicDayPlan(day, cfCatalog = [], aiDays = {}) {
   const curated = DAILY_PLAN.find((d) => d.day === day);
   if (curated) return curated;
+
+  const aiDay = aiDays && aiDays[String(day)];
+  if (aiDay && Array.isArray(aiDay.leetcode) && Array.isArray(aiDay.codeforces) && Array.isArray(aiDay.codechef)) {
+    return {
+      ...aiDay,
+      day,
+      leetcode: aiDay.leetcode.map((q) => ({ ...q, py: q.py || q.cpp })),
+      codeforces: aiDay.codeforces.map((q) => ({ ...q, py: q.py || q.cpp })),
+      codechef: aiDay.codechef.map((q) => ({ ...q, py: q.py || q.cpp })),
+    };
+  }
 
   const lcDiff = getLCDifficultyForDay(day);
   const cfRating = getCFRatingForDay(day);

@@ -21,7 +21,9 @@ jobs:
         with:
           node-version: '22'
 
-      - name: Refresh daily unsolved problem feed
+      - name: Refresh daily unsolved problem feed & AI C++ solutions
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
         run: node scripts/refresh-daily.mjs
 
       - name: Commit updated feed if changed

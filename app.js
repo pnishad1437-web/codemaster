@@ -28,6 +28,7 @@ let failedAttempts = 0;
 let lockedUntil = 0;
 let state = loadState();
 let cfCatalog = loadCachedCFCatalog();
+let aiDays = {};
 let activeDialogQ = null;
 let toastTimer = null;
 
@@ -127,7 +128,7 @@ function calculateStreak() {
 }
 
 function getDayPlan(dayNum) {
-  return getDynamicDayPlan(Math.max(1, Number(dayNum) || 1), cfCatalog);
+  return getDynamicDayPlan(Math.max(1, Number(dayNum) || 1), cfCatalog, aiDays);
 }
 
 function getQuestionById(qid) {
@@ -394,7 +395,7 @@ function renderAll() {
   // LinkedIn post
   const tipInput = document.getElementById('linkedin-tip-input');
   const savedTip = state.customTips[String(dayPlan.day)];
-  const tipVal = savedTip !== undefined ? savedTip : (DEFAULT_DAY_TIPS[dayPlan.day] || '');
+  const tipVal = savedTip !== undefined ? savedTip : (dayPlan.tip || DEFAULT_DAY_TIPS[dayPlan.day] || '');
   if (document.activeElement !== tipInput) tipInput.value = tipVal;
   document.getElementById('linkedin-post-preview').value = buildLinkedInPost(dayPlan, tipVal);
 
@@ -417,9 +418,9 @@ function renderAll() {
 
   // Sync info
   const cfInfo = document.getElementById('cf-sync-info');
-  const cfSolved = state.profiles.codeforces.totalSolved || 0;
-  const cfQueueText = cfCatalog.length > 0 ? `${cfCatalog.length.toLocaleString()} unsolved CF queued` : 'offline CF track';
-  cfInfo.textContent = `kishannishad · ${cfSolved} CF solved · ${cfQueueText}`;
+  const aiCount = Object.keys(aiDays).length;
+  const readyDays = DAILY_PLAN.length + aiCount;
+  cfInfo.textContent = `kishannishad · ${readyDays} days with built-in C++ solutions`;
 }
 
 /* ---- 11:59 PM IST Renewal & RFC 5545 .ics Alarm ---- */
@@ -651,7 +652,6 @@ function init() {
 
   document.getElementById('btn-download-ics').addEventListener('click', downloadICS);
   document.getElementById('btn-renew-now').addEventListener('click', () => renewToNextDay(true));
-  document.getElementById('btn-sync-cf').addEventListener('click', syncCodeforces);
 
   document.getElementById('btn-toggle-reminder').addEventListener('click', async () => {
     if (!('Notification' in window)) {
@@ -676,42 +676,6 @@ function init() {
       await Notification.requestPermission();
     }
     sendNotification(true);
-  });
-
-  document.getElementById('btn-export-data').addEventListener('click', () => {
-    const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `codemaster-backup-${getTodayKey()}.json`;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
-    showToast('Backup saved!');
-  });
-
-  document.getElementById('input-import-data').addEventListener('change', (e) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      try {
-        const parsed = JSON.parse(String(reader.result));
-        if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
-          state = sanitizeState(parsed);
-          saveState();
-          renderAll();
-          showToast('Backup restored!');
-        } else {
-          showToast('Invalid JSON file.');
-        }
-      } catch {
-        showToast('Invalid JSON file.');
-      }
-    };
-    reader.readAsText(file);
-    e.target.value = '';
   });
 
   const dialog = document.getElementById('code-dialog');
@@ -739,7 +703,7 @@ function init() {
     if (!document.hidden) checkRenewalAndClock();
   });
 
-  // Load pre-built GitHub Actions feed first, fallback to live CF API
+  // Load pre-built GitHub Actions feed (with nightly Gemini C++ solutions)
   loadGeneratedDailyFeed().then((feed) => {
     if (feed) {
       if (Array.isArray(feed.solvedIds)) {
@@ -747,6 +711,9 @@ function init() {
       }
       if (typeof feed.cfSolvedByUser === 'number' && feed.cfSolvedByUser > state.profiles.codeforces.totalSolved) {
         state.profiles.codeforces.totalSolved = feed.cfSolvedByUser;
+      }
+      if (feed.aiDays && typeof feed.aiDays === 'object') {
+        aiDays = feed.aiDays;
       }
       cfCatalog = feed.codeforcesQueue;
       saveState();
